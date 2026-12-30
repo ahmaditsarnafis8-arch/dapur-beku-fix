@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -40,6 +42,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   bool _requestingCode = false;
   bool _savingPersona = false;
   bool _signingOut = false;
+  bool _deletingAccount = false;
   String? _exportingReportKey;
   String? _personaError;
 
@@ -133,9 +136,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final s = widget.controller.settings;
     final p = widget.controller.profile;
     final ownerName = p?.ownerName?.trim() ?? '';
-    final ownerDisplay = ownerName.isNotEmpty
-        ? '$ownerName • Pemilik'
-        : 'Pemilik Toko';
+    final ownerDisplay =
+        ownerName.isNotEmpty ? '$ownerName • Pemilik' : 'Pemilik Toko';
     final storeDisplay = s.storeName.trim();
     final emailDisplay = p?.email ?? '';
     final profileSubtitle = [
@@ -147,7 +149,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     return RefreshIndicator(
       onRefresh: widget.controller.refresh,
       child: ListView(
-        padding: const EdgeInsets.only(bottom: AppSpacing.navClearance),
+        padding: tabInsets(context),
         children: [
           StaggerItem(index: 0, child: FrostHeader(storeName: s.storeName)),
           Padding(
@@ -234,8 +236,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         tone: s.isWaConnected
                             ? BadgeTone.success
                             : (s.isWaPairing
-                                  ? BadgeTone.warning
-                                  : BadgeTone.error),
+                                ? BadgeTone.warning
+                                : BadgeTone.error),
                       ),
                     ],
                   ),
@@ -244,221 +246,222 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 StaggerItem(
                   index: 3,
                   child: SurfaceCard(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Row(
-                        children: [
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Row(
+                          children: [
+                            Container(
+                              width: 40,
+                              height: 40,
+                              decoration: BoxDecoration(
+                                color: palette.secondaryContainer,
+                                borderRadius:
+                                    BorderRadius.circular(AppRadius.md),
+                              ),
+                              child: Icon(
+                                Icons.smart_toy_outlined,
+                                color: palette.onSecondaryContainer,
+                              ),
+                            ),
+                            const SizedBox(width: AppSpacing.md),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    'FrostBot WA Seller',
+                                    style: AppText.titleMd(context),
+                                  ),
+                                  Text(
+                                    s.waPhone.isEmpty
+                                        ? 'Belum ada nomor tertaut'
+                                        : displayWaPhone(s.waPhone),
+                                    style: AppText.monoMd(context),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            if (s.isWaConnected)
+                              TextButton(
+                                onPressed: () async {
+                                  final err = await widget.controller
+                                      .requestWaDisconnect();
+                                  _snack(
+                                    err ?? 'Permintaan putuskan WA dikirim.',
+                                  );
+                                },
+                                child: const Text('Putuskan'),
+                              ),
+                          ],
+                        ),
+                        const SizedBox(height: AppSpacing.md),
+                        const Divider(),
+                        const SizedBox(height: AppSpacing.md),
+                        Text(
+                          'Tautkan Nomor WA',
+                          style: AppText.labelLg(context),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          'Masukkan nomor WhatsApp untuk menerima kode tautan.',
+                          style: AppText.bodyMd(context),
+                        ),
+                        const SizedBox(height: AppSpacing.md),
+                        LayoutBuilder(
+                          builder: (context, constraints) {
+                            return Row(
+                              crossAxisAlignment: CrossAxisAlignment.center,
+                              children: [
+                                Expanded(
+                                  child: ConstrainedBox(
+                                    constraints: const BoxConstraints(
+                                      minHeight: 48,
+                                    ),
+                                    child: TextField(
+                                      controller: _waPhoneCtrl,
+                                      keyboardType: TextInputType.phone,
+                                      decoration: InputDecoration(
+                                        hintText: '0812-3456-7890',
+                                        prefixIcon: const Icon(
+                                          Icons.phone_outlined,
+                                        ),
+                                        contentPadding:
+                                            const EdgeInsets.symmetric(
+                                          horizontal: 18,
+                                          vertical: 14,
+                                        ),
+                                        border: OutlineInputBorder(
+                                          borderRadius: BorderRadius.circular(
+                                            999,
+                                          ),
+                                        ),
+                                        enabledBorder: OutlineInputBorder(
+                                          borderRadius: BorderRadius.circular(
+                                            999,
+                                          ),
+                                          borderSide: BorderSide(
+                                            color: palette.outlineVariant,
+                                          ),
+                                        ),
+                                        focusedBorder: OutlineInputBorder(
+                                          borderRadius: BorderRadius.circular(
+                                            999,
+                                          ),
+                                          borderSide: BorderSide(
+                                            color: palette.primary,
+                                            width: 1.5,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: AppSpacing.sm),
+                                ConstrainedBox(
+                                  constraints: BoxConstraints(
+                                    maxWidth: constraints.maxWidth * 0.4,
+                                  ),
+                                  child: FilledButton.icon(
+                                    style: FilledButton.styleFrom(
+                                      minimumSize: const Size(0, 40),
+                                      tapTargetSize:
+                                          MaterialTapTargetSize.shrinkWrap,
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 14,
+                                      ),
+                                      textStyle: AppText.labelLg(context),
+                                    ),
+                                    onPressed: _requestingCode
+                                        ? null
+                                        : () async {
+                                            setState(
+                                              () => _requestingCode = true,
+                                            );
+                                            final err = await widget.controller
+                                                .requestWaPairing(
+                                              _waPhoneCtrl.text,
+                                            );
+                                            if (mounted) {
+                                              setState(
+                                                () => _requestingCode = false,
+                                              );
+                                              _snack(
+                                                err ??
+                                                    'Meminta kode tautan ke server bot...',
+                                              );
+                                            }
+                                          },
+                                    icon: _requestingCode
+                                        ? SizedBox(
+                                            width: 16,
+                                            height: 16,
+                                            child: CircularProgressIndicator(
+                                              strokeWidth: 2,
+                                              color: palette.onSurfaceVariant,
+                                            ),
+                                          )
+                                        : const Icon(Icons.qr_code, size: 16),
+                                    label: const FittedBox(
+                                      fit: BoxFit.scaleDown,
+                                      child: Text('Minta Kode', maxLines: 1),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            );
+                          },
+                        ),
+                        if (s.waPairingCode.isNotEmpty) ...[
+                          const SizedBox(height: AppSpacing.md),
                           Container(
-                            width: 40,
-                            height: 40,
+                            padding: const EdgeInsets.all(AppSpacing.md),
                             decoration: BoxDecoration(
                               color: palette.secondaryContainer,
                               borderRadius: BorderRadius.circular(AppRadius.md),
                             ),
-                            child: Icon(
-                              Icons.smart_toy_outlined,
-                              color: palette.onSecondaryContainer,
-                            ),
-                          ),
-                          const SizedBox(width: AppSpacing.md),
-                          Expanded(
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Text(
-                                  'FrostBot WA Seller',
-                                  style: AppText.titleMd(context),
+                                Row(
+                                  mainAxisAlignment:
+                                      MainAxisAlignment.spaceBetween,
+                                  children: [
+                                    Text(
+                                      s.waPairingCode,
+                                      style: AppText.monoMd(
+                                        context,
+                                        color: palette.primary,
+                                        size: 22,
+                                        weight: FontWeight.w700,
+                                      ),
+                                    ),
+                                    FilledButton.tonalIcon(
+                                      onPressed: () {
+                                        Clipboard.setData(
+                                          ClipboardData(text: s.waPairingCode),
+                                        );
+                                        _snack('Kode tautan disalin!');
+                                      },
+                                      icon: const Icon(Icons.copy, size: 16),
+                                      label: const Text('Salin'),
+                                    ),
+                                  ],
                                 ),
+                                const SizedBox(height: 6),
                                 Text(
-                                  s.waPhone.isEmpty
-                                      ? 'Belum ada nomor tertaut'
-                                      : displayWaPhone(s.waPhone),
-                                  style: AppText.monoMd(context),
+                                  'Buka WhatsApp > Perangkat Tertaut > Tautkan dengan nomor telepon, lalu masukkan kode di atas.',
+                                  style: AppText.labelMd(
+                                    context,
+                                    color: palette.onSecondaryContainer,
+                                  ),
                                 ),
                               ],
                             ),
                           ),
-                          if (s.isWaConnected)
-                            TextButton(
-                              onPressed: () async {
-                                final err = await widget.controller
-                                    .requestWaDisconnect();
-                                _snack(
-                                  err ?? 'Permintaan putuskan WA dikirim.',
-                                );
-                              },
-                              child: const Text('Putuskan'),
-                            ),
                         ],
-                      ),
-                      const SizedBox(height: AppSpacing.md),
-                      const Divider(),
-                      const SizedBox(height: AppSpacing.md),
-                      Text(
-                        'Tautkan Nomor WA',
-                        style: AppText.labelLg(context),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        'Masukkan nomor WhatsApp untuk menerima kode tautan.',
-                        style: AppText.bodyMd(context),
-                      ),
-                      const SizedBox(height: AppSpacing.md),
-                      LayoutBuilder(
-                        builder: (context, constraints) {
-                          return Row(
-                            crossAxisAlignment: CrossAxisAlignment.center,
-                            children: [
-                              Expanded(
-                                child: ConstrainedBox(
-                                  constraints: const BoxConstraints(
-                                    minHeight: 48,
-                                  ),
-                                  child: TextField(
-                                    controller: _waPhoneCtrl,
-                                    keyboardType: TextInputType.phone,
-                                    decoration: InputDecoration(
-                                      hintText: '0812-3456-7890',
-                                      prefixIcon: const Icon(
-                                        Icons.phone_outlined,
-                                      ),
-                                      contentPadding:
-                                          const EdgeInsets.symmetric(
-                                            horizontal: 18,
-                                            vertical: 14,
-                                          ),
-                                      border: OutlineInputBorder(
-                                        borderRadius: BorderRadius.circular(
-                                          999,
-                                        ),
-                                      ),
-                                      enabledBorder: OutlineInputBorder(
-                                        borderRadius: BorderRadius.circular(
-                                          999,
-                                        ),
-                                        borderSide: BorderSide(
-                                          color: palette.outlineVariant,
-                                        ),
-                                      ),
-                                      focusedBorder: OutlineInputBorder(
-                                        borderRadius: BorderRadius.circular(
-                                          999,
-                                        ),
-                                        borderSide: BorderSide(
-                                          color: palette.primary,
-                                          width: 1.5,
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(width: AppSpacing.sm),
-                              ConstrainedBox(
-                                constraints: BoxConstraints(
-                                  maxWidth: constraints.maxWidth * 0.4,
-                                ),
-                                child: FilledButton.icon(
-                                  style: FilledButton.styleFrom(
-                                    minimumSize: const Size(0, 40),
-                                    tapTargetSize:
-                                        MaterialTapTargetSize.shrinkWrap,
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 14,
-                                    ),
-                                    textStyle: AppText.labelLg(context),
-                                  ),
-                                  onPressed: _requestingCode
-                                      ? null
-                                      : () async {
-                                          setState(
-                                            () => _requestingCode = true,
-                                          );
-                                          final err = await widget.controller
-                                              .requestWaPairing(
-                                                _waPhoneCtrl.text,
-                                              );
-                                          if (mounted) {
-                                            setState(
-                                              () => _requestingCode = false,
-                                            );
-                                            _snack(
-                                              err ??
-                                                  'Meminta kode tautan ke server bot...',
-                                            );
-                                          }
-                                        },
-                                  icon: _requestingCode
-                                      ? SizedBox(
-                                          width: 16,
-                                          height: 16,
-                                          child: CircularProgressIndicator(
-                                            strokeWidth: 2,
-                                            color: palette.onSurfaceVariant,
-                                          ),
-                                        )
-                                      : const Icon(Icons.qr_code, size: 16),
-                                  label: const FittedBox(
-                                    fit: BoxFit.scaleDown,
-                                    child: Text('Minta Kode', maxLines: 1),
-                                  ),
-                                ),
-                              ),
-                            ],
-                          );
-                        },
-                      ),
-                      if (s.waPairingCode.isNotEmpty) ...[
-                        const SizedBox(height: AppSpacing.md),
-                        Container(
-                          padding: const EdgeInsets.all(AppSpacing.md),
-                          decoration: BoxDecoration(
-                            color: palette.secondaryContainer,
-                            borderRadius: BorderRadius.circular(AppRadius.md),
-                          ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Row(
-                                mainAxisAlignment:
-                                    MainAxisAlignment.spaceBetween,
-                                children: [
-                                  Text(
-                                    s.waPairingCode,
-                                    style: AppText.monoMd(
-                                      context,
-                                      color: palette.primary,
-                                      size: 22,
-                                      weight: FontWeight.w700,
-                                    ),
-                                  ),
-                                  FilledButton.tonalIcon(
-                                    onPressed: () {
-                                      Clipboard.setData(
-                                        ClipboardData(text: s.waPairingCode),
-                                      );
-                                      _snack('Kode tautan disalin!');
-                                    },
-                                    icon: const Icon(Icons.copy, size: 16),
-                                    label: const Text('Salin'),
-                                  ),
-                                ],
-                              ),
-                              const SizedBox(height: 6),
-                              Text(
-                                'Buka WhatsApp > Perangkat Tertaut > Tautkan dengan nomor telepon, lalu masukkan kode di atas.',
-                                style: AppText.labelMd(
-                                  context,
-                                  color: palette.onSecondaryContainer,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
                       ],
-                    ],
-                  ),
+                    ),
                   ),
                 ),
                 const SizedBox(height: AppSpacing.section),
@@ -493,37 +496,86 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           errorMaxLines: 2,
                         ),
                       ),
-                      const SizedBox(height: AppSpacing.xs),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      const SizedBox(height: AppSpacing.md),
+                      Wrap(
+                        alignment: WrapAlignment.spaceBetween,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        spacing: AppSpacing.md,
+                        runSpacing: AppSpacing.sm,
                         children: [
-                          Builder(
-                            builder: (_) {
-                              final len = ContentFilter.sanitizeText(
-                                _personaCtrl.text,
-                              ).length;
-                              final overLimit =
-                                  len > ContentFilter.maxPersonaLength;
-                              return Text(
-                                '$len/${ContentFilter.maxPersonaLength}',
-                                style: AppText.monoMd(
-                                  context,
-                                  size: 12,
-                                  color: overLimit
-                                      ? palette.error
-                                      : palette.onSurfaceVariant,
-                                ),
+                          ValueListenableBuilder<TextEditingValue>(
+                            valueListenable: _personaCtrl,
+                            builder: (context, value, _) {
+                              final len =
+                                  ContentFilter.sanitizeText(value.text).length;
+                              const limit = ContentFilter.maxPersonaLength;
+                              final accent =
+                                  len > limit ? palette.error : palette.primary;
+                              return Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  SizedBox.square(
+                                    dimension: 24,
+                                    child: TweenAnimationBuilder<double>(
+                                      duration: MediaQuery.disableAnimationsOf(
+                                              context)
+                                          ? Duration.zero
+                                          : const Duration(milliseconds: 160),
+                                      tween: Tween<double>(
+                                        end: (len / limit).clamp(0.0, 1.0),
+                                      ),
+                                      builder: (context, progress, _) =>
+                                          ExcludeSemantics(
+                                        child: _RingProgress(
+                                          value: progress,
+                                          color: accent,
+                                          trackColor:
+                                              palette.onSurface.withValues(
+                                            alpha: 0.12,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: AppSpacing.sm),
+                                  Flexible(
+                                    child: Text.rich(
+                                      TextSpan(
+                                        style: AppText.labelMd(context),
+                                        children: [
+                                          TextSpan(
+                                            text: '$len',
+                                            style: AppText.monoMd(
+                                              context,
+                                              size: 14,
+                                              weight: FontWeight.w700,
+                                              color: accent,
+                                            ),
+                                          ),
+                                          TextSpan(text: ' / $limit karakter'),
+                                        ],
+                                      ),
+                                      semanticsLabel:
+                                          '$len dari $limit karakter',
+                                    ),
+                                  ),
+                                ],
                               );
                             },
                           ),
                           FilledButton.icon(
+                            style: FilledButton.styleFrom(
+                              minimumSize: const Size(112, 44),
+                              padding:
+                                  const EdgeInsets.symmetric(horizontal: 18),
+                            ),
                             onPressed: _savingPersona
                                 ? null
                                 : () async {
                                     final validationError =
                                         ContentFilter.validateAiPersona(
-                                          _personaCtrl.text,
-                                        );
+                                      _personaCtrl.text,
+                                    );
                                     if (validationError != null) {
                                       setState(
                                         () => _personaError = validationError,
@@ -545,8 +597,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                       } else {
                                         _personaCtrl.text =
                                             ContentFilter.sanitizeText(
-                                              _personaCtrl.text,
-                                            );
+                                          _personaCtrl.text,
+                                        );
                                       }
                                     });
                                     if (err == null) {
@@ -575,7 +627,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       const Divider(),
                       _GlassSwitchRow(
                         title: 'Deteksi Kelebihan Pesanan',
-                        subtitle: 'Batas harian: ${s.dailyOrderLimit} pesanan aktif',
+                        subtitle:
+                            'Batas harian: ${s.dailyOrderLimit} pesanan aktif',
                         value: s.overOrderAlertEnabled,
                         onChanged: (v) async {
                           final err = await widget.controller.updateSettings({
@@ -656,7 +709,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         value: s.acceptCash,
                         onChanged: (v) async {
                           if (!v && !s.acceptTransfer) {
-                            _snack('Minimal satu metode pembayaran harus aktif.');
+                            _snack(
+                                'Minimal satu metode pembayaran harus aktif.');
                             return;
                           }
                           final err = await widget.controller
@@ -671,7 +725,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         value: s.acceptTransfer,
                         onChanged: (v) async {
                           if (!v && !s.acceptCash) {
-                            _snack('Minimal satu metode pembayaran harus aktif.');
+                            _snack(
+                                'Minimal satu metode pembayaran harus aktif.');
                             return;
                           }
                           final err = await widget.controller
@@ -712,8 +767,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             Text(
                               s.hasQris
                                   ? (s.hasShopeePayAuto
-                                        ? 'QRIS Aktif • Cek Mutasi ShopeePay Aktif'
-                                        : 'QRIS Dinamis Aktif (cek via bukti foto)')
+                                      ? 'QRIS Aktif • Cek Mutasi ShopeePay Aktif'
+                                      : 'QRIS Dinamis Aktif (cek via bukti foto)')
                                   : 'Belum diatur. Transfer manual tetap aktif',
                               style: AppText.bodyMd(context),
                             ),
@@ -741,13 +796,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     ),
                     Builder(
                       builder: (btnCtx) {
-                        final isExportingAll =
-                            _exportingReportKey == '__all__';
+                        final isExportingAll = _exportingReportKey == '__all__';
                         return TextButton(
                           onPressed:
                               (buckets.isEmpty || _exportingReportKey != null)
-                              ? null
-                              : () => _exportSalesReport(btnCtx),
+                                  ? null
+                                  : () => _exportSalesReport(btnCtx),
                           child: isExportingAll
                               ? Row(
                                   mainAxisSize: MainAxisSize.min,
@@ -796,18 +850,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             trailing: Builder(
                               builder: (iconCtx) {
                                 final bucket = buckets[i];
-                                final isExportingThis =
-                                    _exportingReportKey ==
+                                final isExportingThis = _exportingReportKey ==
                                     bucket.filePeriodSlug;
                                 return IconButton(
                                   tooltip: 'Unduh laporan ${bucket.monthLabel}',
                                   onPressed: _exportingReportKey != null
                                       ? null
                                       : () => _exportSalesReport(
-                                          iconCtx,
-                                          period: bucket.key,
-                                          exportKey: bucket.filePeriodSlug,
-                                        ),
+                                            iconCtx,
+                                            period: bucket.key,
+                                            exportKey: bucket.filePeriodSlug,
+                                          ),
                                   icon: isExportingThis
                                       ? SizedBox(
                                           width: 18,
@@ -843,6 +896,24 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         ),
                         trailing: const Icon(Icons.chevron_right),
                         onTap: () => _openChangePasswordDialog(context),
+                      ),
+                      const Divider(),
+                      ListTile(
+                        leading: Icon(
+                          Icons.delete_forever_outlined,
+                          color: palette.error,
+                        ),
+                        title: Text(
+                          'Hapus Akun',
+                          style: AppText.labelLg(
+                            context,
+                            color: palette.error,
+                          ),
+                        ),
+                        trailing: const Icon(Icons.chevron_right),
+                        onTap: _deletingAccount
+                            ? null
+                            : () => _confirmAndDeleteAccount(context),
                       ),
                       const Divider(),
                       ListTile(
@@ -1089,6 +1160,66 @@ class _SettingsScreenState extends State<SettingsScreen> {
       if (mounted) setState(() => _signingOut = false);
     }
   }
+
+  Future<void> _confirmAndDeleteAccount(BuildContext context) async {
+    if (_deletingAccount) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      barrierDismissible: true,
+      builder: (ctx) {
+        final p = ctx.palette;
+        return AlertDialog(
+          icon: Center(
+            child: Container(
+              width: 48,
+              height: 48,
+              decoration: BoxDecoration(
+                color: p.errorContainer,
+                shape: BoxShape.circle,
+              ),
+              child: Icon(
+                Icons.delete_forever_rounded,
+                color: p.onErrorContainer,
+              ),
+            ),
+          ),
+          title: const Text(
+            'Yakin mau menghapus akun?',
+            textAlign: TextAlign.center,
+          ),
+          content: const Text(
+            'Akun penjual dan seluruh data toko akan dihapus permanen, termasuk '
+            'produk, pesanan, riwayat stok, jadwal, pengaturan, serta koneksi '
+            'WhatsApp. Tindakan ini tidak bisa dibatalkan.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Batal'),
+            ),
+            FilledButton(
+              style: FilledButton.styleFrom(
+                backgroundColor: p.error,
+                foregroundColor: p.onError,
+              ),
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('Ya, Hapus Akun'),
+            ),
+          ],
+        );
+      },
+    );
+    if (confirmed != true || !mounted) return;
+    setState(() => _deletingAccount = true);
+    try {
+      await widget.controller.authRepo.deleteAccount();
+      await widget.controller.authRepo.signOut();
+    } catch (e) {
+      if (mounted) _snack(friendlyError(e));
+    } finally {
+      if (mounted) setState(() => _deletingAccount = false);
+    }
+  }
 }
 
 class _EditProfileSheet extends StatefulWidget {
@@ -1119,8 +1250,7 @@ class _EditProfileSheetState extends State<_EditProfileSheet> {
       text: widget.controller.settings.storeName,
     );
     _phoneCtrl = TextEditingController(
-      text:
-          widget.controller.profile?.storePhone ??
+      text: widget.controller.profile?.storePhone ??
           widget.controller.settings.waPhone,
     );
   }
@@ -1397,4 +1527,70 @@ class _GlassSwitchRow extends StatelessWidget {
       ),
     );
   }
+}
+
+class _RingProgress extends StatelessWidget {
+  const _RingProgress({
+    required this.value,
+    required this.color,
+    required this.trackColor,
+  });
+
+  final double value;
+  final Color color;
+  final Color trackColor;
+
+  @override
+  Widget build(BuildContext context) => CustomPaint(
+        painter: _RingProgressPainter(
+          value: value,
+          color: color,
+          trackColor: trackColor,
+        ),
+      );
+}
+
+class _RingProgressPainter extends CustomPainter {
+  _RingProgressPainter({
+    required this.value,
+    required this.color,
+    required this.trackColor,
+  });
+
+  final double value;
+  final Color color;
+  final Color trackColor;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final center = size.center(Offset.zero);
+    final radius = (size.shortestSide - 3) / 2;
+    final rect = Rect.fromCircle(center: center, radius: radius);
+    canvas.drawCircle(
+      center,
+      radius,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 3
+        ..color = trackColor,
+    );
+    if (value <= 0) return;
+    canvas.drawArc(
+      rect,
+      -math.pi / 2,
+      math.pi * 2 * value,
+      false,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 3
+        ..strokeCap = StrokeCap.round
+        ..color = color,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_RingProgressPainter oldDelegate) =>
+      oldDelegate.value != value ||
+      oldDelegate.color != color ||
+      oldDelegate.trackColor != trackColor;
 }

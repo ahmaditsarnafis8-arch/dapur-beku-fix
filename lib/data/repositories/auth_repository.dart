@@ -44,7 +44,8 @@ class AuthRepository {
       await _client.from('seller_settings').upsert({
         'id': res.user!.id,
         'store_name': cleanStoreName,
-        'payment_instruction': 'Silakan transfer lalu kirim foto bukti transfer ke chat ini ya Kak.',
+        'payment_instruction':
+            'Silakan transfer lalu kirim foto bukti transfer ke chat ini ya Kak.',
       });
     }
     return res;
@@ -59,6 +60,9 @@ class AuthRepository {
   }
 
   Future<void> signOut() => _client.auth.signOut();
+
+  /// Menghapus akun penjual beserta seluruh datanya secara permanen.
+  Future<void> deleteAccount() => _client.rpc('delete_seller_account');
 
   Future<SellerProfile?> fetchProfile() async {
     final user = currentUser;
@@ -108,13 +112,10 @@ class AuthRepository {
     });
 
     if (cleanStoreName != null) {
-      await _client
-          .from('seller_settings')
-          .update({
-            'store_name': cleanStoreName,
-            'updated_at': DateTime.now().toIso8601String(),
-          })
-          .eq('id', user.id);
+      await _client.from('seller_settings').update({
+        'store_name': cleanStoreName,
+        'updated_at': DateTime.now().toIso8601String(),
+      }).eq('id', user.id);
     }
   }
 }

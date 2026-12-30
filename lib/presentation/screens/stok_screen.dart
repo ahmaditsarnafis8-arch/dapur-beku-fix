@@ -42,9 +42,8 @@ class _StokScreenState extends State<StokScreen> {
     final palette = context.palette;
     final all = widget.controller.products;
     final habisCount = all.where((p) => p.status == StockStatus.habis).length;
-    final menipisCount = all
-        .where((p) => p.status == StockStatus.menipis)
-        .length;
+    final menipisCount =
+        all.where((p) => p.status == StockStatus.menipis).length;
     final amanCount = all.where((p) => p.status == StockStatus.aman).length;
 
     final query = _searchCtrl.text.trim().toLowerCase();
@@ -55,8 +54,7 @@ class _StokScreenState extends State<StokScreen> {
         'aman' => p.status == StockStatus.aman,
         _ => true,
       };
-      final matchQuery =
-          query.isEmpty ||
+      final matchQuery = query.isEmpty ||
           p.nama.toLowerCase().contains(query) ||
           p.aliases.any((a) => a.toLowerCase().contains(query));
       return matchFilter && matchQuery;
@@ -65,7 +63,7 @@ class _StokScreenState extends State<StokScreen> {
     return RefreshIndicator(
       onRefresh: widget.controller.refresh,
       child: ListView(
-        padding: const EdgeInsets.only(bottom: AppSpacing.navClearance),
+        padding: tabInsets(context),
         children: [
           StaggerItem(
             index: 0,
@@ -95,6 +93,7 @@ class _StokScreenState extends State<StokScreen> {
                         style: FilledButton.styleFrom(
                           backgroundColor: palette.secondaryContainer,
                           foregroundColor: palette.onSecondaryContainer,
+                          iconColor: palette.onSecondaryContainer,
                         ),
                         onPressed: () => _openAddProductSheet(context),
                         icon: const Icon(Icons.add, size: 18),
@@ -104,7 +103,6 @@ class _StokScreenState extends State<StokScreen> {
                   ),
                 ),
                 const SizedBox(height: AppSpacing.lg),
-
                 StaggerItem(
                   index: 2,
                   child: TextField(
@@ -117,7 +115,6 @@ class _StokScreenState extends State<StokScreen> {
                   ),
                 ),
                 const SizedBox(height: AppSpacing.md),
-
                 StaggerItem(
                   index: 3,
                   child: SingleChildScrollView(
@@ -125,25 +122,29 @@ class _StokScreenState extends State<StokScreen> {
                     child: Row(
                       children: [
                         LiquidChip(
-                          label: 'Semua (${all.length})',
+                          label: 'Semua',
+                          count: all.length,
                           selected: _filter == 'semua',
                           onTap: () => setState(() => _filter = 'semua'),
                         ),
                         const SizedBox(width: AppSpacing.sm),
                         LiquidChip(
-                          label: 'Habis ($habisCount)',
+                          label: 'Habis',
+                          count: habisCount,
                           selected: _filter == 'habis',
                           onTap: () => setState(() => _filter = 'habis'),
                         ),
                         const SizedBox(width: AppSpacing.sm),
                         LiquidChip(
-                          label: 'Menipis ($menipisCount)',
+                          label: 'Menipis',
+                          count: menipisCount,
                           selected: _filter == 'menipis',
                           onTap: () => setState(() => _filter = 'menipis'),
                         ),
                         const SizedBox(width: AppSpacing.sm),
                         LiquidChip(
-                          label: 'Aman ($amanCount)',
+                          label: 'Aman',
+                          count: amanCount,
                           selected: _filter == 'aman',
                           onTap: () => setState(() => _filter = 'aman'),
                         ),
@@ -152,14 +153,14 @@ class _StokScreenState extends State<StokScreen> {
                   ),
                 ),
                 const SizedBox(height: AppSpacing.lg),
-
                 StaggerItem(
                   index: 4,
                   child: filtered.isEmpty
                       ? const EmptyStateCard(
                           icon: Icons.inventory_2_outlined,
                           title: 'Produk tidak ditemukan',
-                          subtitle: 'Coba ubah filter atau kata kunci pencarian.',
+                          subtitle:
+                              'Coba ubah filter atau kata kunci pencarian.',
                         )
                       : SurfaceCard(
                           padding: EdgeInsets.zero,
@@ -179,8 +180,8 @@ class _StokScreenState extends State<StokScreen> {
                                     if (err != null && context.mounted) {
                                       ScaffoldMessenger.of(context)
                                           .showSnackBar(
-                                            SnackBar(content: Text(err)),
-                                          );
+                                        SnackBar(content: Text(err)),
+                                      );
                                     }
                                   },
                                 ),
@@ -378,9 +379,8 @@ class _AddProductDialogState extends State<_AddProductDialog> {
                       ),
                       IconButton(
                         tooltip: 'Tutup',
-                        onPressed: _saving
-                            ? null
-                            : () => Navigator.pop(context),
+                        onPressed:
+                            _saving ? null : () => Navigator.pop(context),
                         icon: Icon(
                           Icons.close_rounded,
                           color: palette.onSurfaceVariant,
@@ -456,6 +456,7 @@ class _AddProductDialogState extends State<_AddProductDialog> {
                         LiquidChip(
                           label: unit,
                           selected: selectedUnit == unit,
+                          outlined: true,
                           onTap: _saving ? () {} : () => _selectUnit(unit),
                         ),
                     ],
@@ -563,11 +564,11 @@ class _ProductActionDialogState extends State<_ProductActionDialog> {
   }
 
   ProductEditValidation _validate() => ProductEditValidator.validate(
-    product: widget.product,
-    rawNama: _nameCtrl.text,
-    rawHarga: _priceCtrl.text,
-    rawStock: _stockCtrl.text,
-  );
+        product: widget.product,
+        rawNama: _nameCtrl.text,
+        rawHarga: _priceCtrl.text,
+        rawStock: _stockCtrl.text,
+      );
 
   void _enterEditMode() {
     setState(() {
@@ -634,9 +635,8 @@ class _ProductActionDialogState extends State<_ProductActionDialog> {
   Widget build(BuildContext context) {
     final palette = context.palette;
     final disableAnimations = MediaQuery.disableAnimationsOf(context);
-    final switchDuration = disableAnimations
-        ? Duration.zero
-        : const Duration(milliseconds: 220);
+    final switchDuration =
+        disableAnimations ? Duration.zero : const Duration(milliseconds: 220);
 
     final switcher = AnimatedSwitcher(
       duration: switchDuration,
@@ -709,6 +709,7 @@ class _ProductActionDialogState extends State<_ProductActionDialog> {
           style: FilledButton.styleFrom(
             backgroundColor: palette.secondaryContainer,
             foregroundColor: palette.onSecondaryContainer,
+            iconColor: palette.onSecondaryContainer,
           ),
           onPressed: _enterEditMode,
           icon: const Icon(Icons.edit_outlined, size: 18),
@@ -845,9 +846,9 @@ class _ProductActionDialogState extends State<_ProductActionDialog> {
                 onPressed: _saving
                     ? null
                     : () => setState(() {
-                        _submitError = null;
-                        _step = _ProductDialogStep.actions;
-                      }),
+                          _submitError = null;
+                          _step = _ProductDialogStep.actions;
+                        }),
                 child: const Text('Batal'),
               ),
             ),
@@ -910,9 +911,9 @@ class _ProductActionDialogState extends State<_ProductActionDialog> {
                 onPressed: _saving
                     ? null
                     : () => setState(() {
-                        _submitError = null;
-                        _step = _ProductDialogStep.edit;
-                      }),
+                          _submitError = null;
+                          _step = _ProductDialogStep.edit;
+                        }),
                 child: const FittedBox(
                   fit: BoxFit.scaleDown,
                   child: Text('Periksa Lagi', maxLines: 1),
@@ -1039,15 +1040,15 @@ class _ProductStockTile extends StatelessWidget {
     final (label, icon, tone) = switch (product.status) {
       StockStatus.habis => ('Habis', Icons.error_outline, BadgeTone.error),
       StockStatus.menipis => (
-        'Menipis',
-        Icons.warning_amber_rounded,
-        BadgeTone.warning,
-      ),
+          'Menipis',
+          Icons.warning_amber_rounded,
+          BadgeTone.warning,
+        ),
       StockStatus.aman => (
-        'Aman',
-        Icons.check_circle_outline,
-        BadgeTone.success,
-      ),
+          'Aman',
+          Icons.check_circle_outline,
+          BadgeTone.success,
+        ),
     };
 
     return InkWell(

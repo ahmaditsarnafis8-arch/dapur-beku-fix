@@ -105,9 +105,10 @@ class _AppShellState extends State<AppShell> {
       showNotificationsSheet(context, widget.controller, _setTab);
 
   Widget _glassTab({required Widget child}) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
-      child: LiquidGlass(child: child),
+    return LiquidGlass(
+      borderRadius: BorderRadius.zero,
+      blur: 0,
+      child: SafeArea(top: false, bottom: false, child: child),
     );
   }
 
@@ -206,7 +207,10 @@ class _AppShellState extends State<AppShell> {
                       IndexedStack(
                         index: _index,
                         sizing: StackFit.expand,
-                        children: pages,
+                        children: [
+                          for (var i = 0; i < pages.length; i++)
+                            TickerMode(enabled: i == _index, child: pages[i]),
+                        ],
                       ),
                       if (showOrb)
                         Positioned.fill(

@@ -23,18 +23,17 @@ class FrostLogoButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final palette = context.palette;
     return Semantics(
       button: true,
       label: AppInfo.semanticsLabel,
       child: Material(
-        color: palette.headerControlBg,
+        color: borderColor == null ? Colors.transparent : context.palette.headerControlBg,
         shape: CircleBorder(
           side: borderColor != null
               ? BorderSide(color: borderColor!)
               : BorderSide.none,
         ),
-        clipBehavior: Clip.antiAlias,
+        clipBehavior: borderColor == null ? Clip.none : Clip.antiAlias,
         child: InkWell(
           customBorder: const CircleBorder(),
           onTap: () => showAboutDapurBekuSheet(context),

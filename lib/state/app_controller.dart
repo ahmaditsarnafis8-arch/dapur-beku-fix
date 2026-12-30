@@ -202,6 +202,7 @@ class AppController extends ChangeNotifier {
 
   Future<void> start() async {
     await refresh();
+    if (_disposed) return;
     _channel ??= repo.subscribeAll(() {
       _debounce?.cancel();
       _debounce = Timer(const Duration(milliseconds: 250), refresh);
@@ -209,6 +210,9 @@ class AppController extends ChangeNotifier {
   }
 
   Future<void> refresh() async {
+    if (_disposed) return;
+    final version = ++_snapshot;
+    final confirmed = _confirmedStock.toSet();
     try {
       final results = await Future.wait([
         repo.fetchProducts(),
@@ -218,6 +222,9 @@ class AppController extends ChangeNotifier {
         repo.fetchSettings(),
         authRepo.fetchProfile(),
       ]);
+      if (_disposed || version != _snapshot) return;
+      _confirmedStock.removeAll(confirmed);
+      _pendingStock.removeAll(confirmed);
       products = results[0] as List<Product>;
       final nextOrders = results[1] as List<OrderRecord>;
       approvals = results[2] as List<HitlApproval>;
@@ -228,10 +235,12 @@ class AppController extends ChangeNotifier {
       orders = nextOrders;
       errorMessage = null;
     } catch (e) {
-      errorMessage = friendlyError(e);
+      if (!_disposed && version == _snapshot) errorMessage = friendlyError(e);
     } finally {
-      isLoading = false;
-      notifyListeners();
+      if (!_disposed && version == _snapshot) {
+        isLoading = false;
+        notifyListeners();
+      }
     }
   }
 
@@ -440,24 +449,38 @@ class AppController extends ChangeNotifier {
     }
 
     merged.sort((a, b) => a.currentAvailable.compareTo(b.currentAvailable));
+    merged.removeWhere((a) => _confirmedStock.contains(
+      a.productId.isEmpty ? a.id : a.productId,
+    ));
     return merged;
   }
 
+  final _pendingStock = <String>{};
+  final _confirmedStock = <String>{};
+  bool _disposed = false;
+  int _snapshot = 0;
+
   Future<String?> applyRestockAlert(String alertId) async {
+    final alert = syncedRestockAlerts.where((a) => a.id == alertId).firstOrNull;
+    if (alert == null) return 'Saran stok sudah tidak aktif.';
+    final key = alert.productId.isEmpty ? alertId : alert.productId;
+    if (!_pendingStock.add(key)) return 'Stok sedang diperbarui.';
     try {
       if (alertId.startsWith('sync:')) {
         final productId = alertId.substring(5);
-        final matched = syncedRestockAlerts.where((a) => a.id == alertId);
-        final qty = matched.isNotEmpty
-            ? matched.first.recommendedRestockQty
-            : 10;
+        final qty = alert.recommendedRestockQty;
         await repo.adjustStock(productId, qty);
       } else {
         await repo.applyRestockAlert(alertId);
       }
-      await refresh();
+      if (!_disposed) {
+        _confirmedStock.add(key);
+        _debounce?.cancel();
+        _debounce = Timer(const Duration(milliseconds: 180), refresh);
+      }
       return null;
     } catch (e) {
+      _pendingStock.remove(key);
       return friendlyError(e);
     }
   }
@@ -579,6 +602,7 @@ class AppController extends ChangeNotifier {
 
   @override
   void dispose() {
+    _disposed = true;
     _debounce?.cancel();
     if (_channel != null) {
       Supabase.instance.client.removeChannel(_channel!);

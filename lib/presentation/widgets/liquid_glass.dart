@@ -288,7 +288,8 @@ class _GlassFillPainter extends CustomPainter {
           palette.headerBg,
           palette.headerControlBg,
           0.55,
-        )!.withValues(alpha: 0.9),
+        )!
+            .withValues(alpha: 0.9),
         palette.headerControlBg.withValues(alpha: 0.95),
       ];
     } else if (isDark) {
@@ -399,8 +400,8 @@ class _GlassRimPainter extends CustomPainter {
         (tone == LiquidGlassTone.storm
             ? Colors.white.withValues(alpha: 0.24)
             : (isDark
-                  ? Colors.white.withValues(alpha: 0.2)
-                  : Colors.white.withValues(alpha: 0.8)));
+                ? Colors.white.withValues(alpha: 0.2)
+                : Colors.white.withValues(alpha: 0.8)));
     final outerPaint = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1.25
@@ -447,12 +448,12 @@ class _GlassRimPainter extends CustomPainter {
       final ticks = 46;
       final edgeInset = math.min(2.0, size.shortestSide * 0.1);
       for (var i = 0; i < ticks; i++) {
-        final angle =
-            (i / ticks) * math.pi * 2 + (_hash(i, 31.7) - 0.5) * 0.07;
-        final ox = size.width / 2 + math.cos(angle) * (size.width / 2 - edgeInset);
-        final oy = size.height / 2 + math.sin(angle) * (size.height / 2 - edgeInset);
-        final len =
-            (0.035 + _hash(i, 33.1) * 0.055) *
+        final angle = (i / ticks) * math.pi * 2 + (_hash(i, 31.7) - 0.5) * 0.07;
+        final ox =
+            size.width / 2 + math.cos(angle) * (size.width / 2 - edgeInset);
+        final oy =
+            size.height / 2 + math.sin(angle) * (size.height / 2 - edgeInset);
+        final len = (0.035 + _hash(i, 33.1) * 0.055) *
             size.shortestSide *
             (0.5 + frost);
         final tickPaint = Paint()
@@ -483,7 +484,15 @@ class _GlassRimPainter extends CustomPainter {
 }
 
 /// Varian permukaan tombol snowstorm liquid glass.
-enum SnowstormVariant { filled, tonal, outlined, text, icon, chip, chipSelected }
+enum SnowstormVariant {
+  filled,
+  tonal,
+  outlined,
+  text,
+  icon,
+  chip,
+  chipSelected
+}
 
 double _variantStrength(SnowstormVariant variant) {
   return switch (variant) {
@@ -599,9 +608,9 @@ class _SnowstormButtonSurfaceState extends State<SnowstormButtonSurface>
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
     final pressed = widget.states.contains(WidgetState.pressed);
-    final resolved = (widget.borderRadius ??
-            const BorderRadius.all(Radius.circular(999)))
-        .resolve(Directionality.of(context));
+    final resolved =
+        (widget.borderRadius ?? const BorderRadius.all(Radius.circular(999)))
+            .resolve(Directionality.of(context));
 
     final listenables = <Listenable>[
       _activeController,
@@ -618,9 +627,8 @@ class _SnowstormButtonSurfaceState extends State<SnowstormButtonSurface>
         onPointerMove: (event) => _updatePointer(event.localPosition),
         child: AnimatedScale(
           scale: (!reduceMotion && pressed) ? 0.96 : 1.0,
-          duration: reduceMotion
-              ? Duration.zero
-              : const Duration(milliseconds: 140),
+          duration:
+              reduceMotion ? Duration.zero : const Duration(milliseconds: 140),
           curve: Curves.easeOutCubic,
           child: AnimatedBuilder(
             animation: Listenable.merge(listenables),
@@ -731,8 +739,7 @@ class _SnowstormFillPainter extends CustomPainter {
       return;
     }
 
-    final darkWash =
-        variant == SnowstormVariant.filled ||
+    final darkWash = variant == SnowstormVariant.filled ||
         variant == SnowstormVariant.chipSelected;
 
     // Timbunan kaca biru gelap ala state aktif Liquid Glass.
@@ -873,14 +880,11 @@ class _SnowstormOverlayPainter extends CustomPainter {
       final ticks = 34;
       final inset = math.min(2.0, size.shortestSide * 0.12);
       for (var i = 0; i < ticks; i++) {
-        final angle =
-            (i / ticks) * math.pi * 2 + (_hash(i, 20.1) - 0.5) * 0.06;
-        final ox =
-            size.width / 2 + math.cos(angle) * (size.width / 2 - inset);
+        final angle = (i / ticks) * math.pi * 2 + (_hash(i, 20.1) - 0.5) * 0.06;
+        final ox = size.width / 2 + math.cos(angle) * (size.width / 2 - inset);
         final oy =
             size.height / 2 + math.sin(angle) * (size.height / 2 - inset);
-        final len =
-            (0.05 + _hash(i, 21.7) * 0.07) *
+        final len = (0.05 + _hash(i, 21.7) * 0.07) *
             size.shortestSide *
             (0.6 + 0.8 * t);
         final tickPaint = Paint()
@@ -951,8 +955,7 @@ class _SnowstormPressableState extends State<SnowstormPressable> {
 
   void _onStatesChanged() {
     final states = _states.value;
-    final highlight =
-        states.contains(WidgetState.pressed) ||
+    final highlight = states.contains(WidgetState.pressed) ||
         states.contains(WidgetState.hovered) ||
         states.contains(WidgetState.focused);
     if (highlight == _lastHighlight) return;
@@ -1010,11 +1013,15 @@ class LiquidChip extends StatelessWidget {
     required this.label,
     required this.selected,
     required this.onTap,
+    this.count,
+    this.outlined = false,
   });
 
   final String label;
   final bool selected;
   final VoidCallback onTap;
+  final int? count;
+  final bool outlined;
 
   @override
   Widget build(BuildContext context) {
@@ -1025,38 +1032,69 @@ class LiquidChip extends StatelessWidget {
     final Color textColor;
     if (selected) {
       fill = [palette.primary, palette.primaryContainer];
-      border = Colors.white.withValues(alpha: 0.35);
+      border = Colors.white.withValues(alpha: outlined ? 0.55 : 0.35);
       textColor = palette.onPrimary;
     } else {
       fill = isDark
           ? [
-              Colors.white.withValues(alpha: 0.12),
-              Colors.white.withValues(alpha: 0.05),
+              Colors.white.withValues(alpha: outlined ? 0.14 : 0.12),
+              Colors.white.withValues(alpha: outlined ? 0.07 : 0.05),
             ]
-          : [
-              Colors.white.withValues(alpha: 0.62),
-              Colors.white.withValues(alpha: 0.38),
-            ];
-      border = isDark
-          ? Colors.white.withValues(alpha: 0.16)
-          : Colors.white.withValues(alpha: 0.72);
+          : outlined
+              ? [palette.surfaceLow, Colors.white]
+              : [
+                  Colors.white.withValues(alpha: 0.62),
+                  Colors.white.withValues(alpha: 0.38),
+                ];
+      border = outlined
+          ? (isDark
+              ? Colors.white.withValues(alpha: 0.30)
+              : palette.outline.withValues(alpha: 0.42))
+          : (isDark
+              ? Colors.white.withValues(alpha: 0.16)
+              : Colors.white.withValues(alpha: 0.72));
       textColor = palette.onSurface;
     }
 
     return SnowstormPressable(
       onTap: onTap,
-      variant: selected
-          ? SnowstormVariant.chipSelected
-          : SnowstormVariant.chip,
+      variant: selected ? SnowstormVariant.chipSelected : SnowstormVariant.chip,
       baseFill: fill,
       baseBorder: border,
-      semanticsLabel: label,
+      semanticsLabel: count == null ? label : '$label ($count)',
       semanticsSelected: selected,
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-        child: Text(
-          label,
-          style: AppText.labelMd(context, color: textColor),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(label, style: AppText.labelMd(context, color: textColor)),
+            if (count != null) ...[
+              const SizedBox(width: 7),
+              Container(
+                constraints: const BoxConstraints(minWidth: 22),
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: selected
+                      ? Colors.white.withValues(alpha: 0.16)
+                      : palette.primary.withValues(
+                          alpha: isDark ? 0.16 : 0.09,
+                        ),
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: Text(
+                  '$count',
+                  style: AppText.monoMd(
+                    context,
+                    color: selected ? palette.onPrimary : palette.primary,
+                    size: 11.5,
+                    weight: FontWeight.w600,
+                  ).copyWith(height: 1.2),
+                ),
+              ),
+            ],
+          ],
         ),
       ),
     );
@@ -1080,9 +1118,7 @@ class GlassToggle extends StatelessWidget {
   Widget build(BuildContext context) {
     final palette = context.palette;
     final reduce = MediaQuery.disableAnimationsOf(context);
-    final duration = reduce
-        ? Duration.zero
-        : const Duration(milliseconds: 240);
+    final duration = reduce ? Duration.zero : const Duration(milliseconds: 240);
     return Semantics(
       button: true,
       toggled: value,
@@ -1189,9 +1225,7 @@ class LiquidSegmented<T> extends StatelessWidget {
     final palette = context.palette;
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final reduce = MediaQuery.disableAnimationsOf(context);
-    final duration = reduce
-        ? Duration.zero
-        : const Duration(milliseconds: 220);
+    final duration = reduce ? Duration.zero : const Duration(milliseconds: 220);
     final selectedIndex = math.max(0, items.indexOf(selected));
 
     return Semantics(
@@ -1280,8 +1314,8 @@ class LiquidSegmented<T> extends StatelessWidget {
                                   context,
                                   color: item == selected
                                       ? (isDark
-                                            ? palette.onSurface
-                                            : palette.primary)
+                                          ? palette.onSurface
+                                          : palette.primary)
                                       : palette.onSurfaceVariant,
                                 ).copyWith(fontWeight: FontWeight.w700),
                                 child: Text(
