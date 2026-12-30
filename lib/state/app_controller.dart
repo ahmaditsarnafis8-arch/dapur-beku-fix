@@ -35,9 +35,14 @@ class AppController extends ChangeNotifier {
 
   RealtimeChannel? _channel;
   Timer? _debounce;
+  Timer? _stockFlushTimer;
+  bool _stockFlushing = false;
+  int _stockVersion = 0;
+  final Map<String, int> _pendingDeltas = {};
+  final Map<String, List<Completer<String?>>> _pendingStockWaiters = {};
   bool _hasInitialSnapshot = false;
   final Map<String, ({String paymentStatus, String fulfillmentStatus})>
-  _knownOrderStates = {};
+      _knownOrderStates = {};
 
   // --- Computed metrics untuk Beranda, Order, & AssistiveTouch AI ---
 
@@ -101,29 +106,24 @@ class AppController extends ChangeNotifier {
 
   /// Kelompok jadwal antar yang bertabrakan (2+ order pada tanggal & jam sama).
   List<
-    ({
-      String key,
-      DateTime date,
-      String timeLabel,
-      List<OrderRecord> orders,
-    })
-  >
-  get conflictingScheduleGroups {
+      ({
+        String key,
+        DateTime date,
+        String timeLabel,
+        List<OrderRecord> orders,
+      })> get conflictingScheduleGroups {
     final grouped = <String, List<OrderRecord>>{};
     for (final o in scheduledDeliveries) {
       final key = o.scheduleConflictKey;
       if (key == null) continue;
       grouped.putIfAbsent(key, () => []).add(o);
     }
-    final result =
-        <
-          ({
-            String key,
-            DateTime date,
-            String timeLabel,
-            List<OrderRecord> orders,
-          })
-        >[];
+    final result = <({
+      String key,
+      DateTime date,
+      String timeLabel,
+      List<OrderRecord> orders,
+    })>[];
     for (final entry in grouped.entries) {
       if (entry.value.length < 2) continue;
       final sample = entry.value.first;
@@ -202,6 +202,7 @@ class AppController extends ChangeNotifier {
 
   Future<void> start() async {
     await refresh();
+    if (_disposed) return;
     _channel ??= repo.subscribeAll(() {
       _debounce?.cancel();
       _debounce = Timer(const Duration(milliseconds: 250), refresh);
@@ -209,6 +210,10 @@ class AppController extends ChangeNotifier {
   }
 
   Future<void> refresh() async {
+    if (_disposed) return;
+    final version = ++_snapshot;
+    final confirmed = _confirmedStock.toSet();
+    final stockVersion = _stockVersion;
     try {
       final results = await Future.wait([
         repo.fetchProducts(),
@@ -218,7 +223,14 @@ class AppController extends ChangeNotifier {
         repo.fetchSettings(),
         authRepo.fetchProfile(),
       ]);
-      products = results[0] as List<Product>;
+      if (_disposed || version != _snapshot) return;
+      if (stockVersion != _stockVersion) {
+        _scheduleStockRefresh();
+        return;
+      }
+      _confirmedStock.removeAll(confirmed);
+      _pendingStock.removeAll(confirmed);
+      products = _applyPendingStock(results[0] as List<Product>);
       final nextOrders = results[1] as List<OrderRecord>;
       approvals = results[2] as List<HitlApproval>;
       restockAlerts = results[3] as List<RestockAlert>;
@@ -228,10 +240,12 @@ class AppController extends ChangeNotifier {
       orders = nextOrders;
       errorMessage = null;
     } catch (e) {
-      errorMessage = friendlyError(e);
+      if (!_disposed && version == _snapshot) errorMessage = friendlyError(e);
     } finally {
-      isLoading = false;
-      notifyListeners();
+      if (!_disposed && version == _snapshot) {
+        isLoading = false;
+        notifyListeners();
+      }
     }
   }
 
@@ -277,14 +291,129 @@ class AppController extends ChangeNotifier {
     }
   }
 
+  Product _withStock(Product p, int availableStock) => Product(
+        id: p.id,
+        nama: p.nama,
+        aliases: p.aliases,
+        harga: p.harga,
+        availableStock: availableStock,
+        bookedStock: p.bookedStock,
+        minStock: p.minStock,
+        satuan: p.satuan,
+        updatedAt: DateTime.now(),
+      );
+
+  List<Product> _applyPendingStock(List<Product> fetched) {
+    if (_pendingDeltas.isEmpty) return fetched;
+    return [
+      for (final p in fetched)
+        if (_pendingDeltas.containsKey(p.id))
+          _withStock(
+            p,
+            math.max(p.bookedStock, p.availableStock + _pendingDeltas[p.id]!),
+          )
+        else
+          p,
+    ];
+  }
+
+  void _scheduleStockRefresh() {
+    if (_disposed) return;
+    _debounce?.cancel();
+    _debounce = Timer(const Duration(milliseconds: 180), refresh);
+  }
+
+  /// Optimistis: UI langsung berubah, lalu beberapa ketukan beruntun digabung
+  /// menjadi satu panggilan server agar tombol + / - terasa instan.
   Future<String?> adjustStock(String productId, int delta) async {
-    try {
-      await repo.adjustStock(productId, delta);
-      await refresh();
-      return null;
-    } catch (e) {
-      return friendlyError(e);
+    final index = products.indexWhere((p) => p.id == productId);
+    if (index < 0) return 'Produk tidak ditemukan.';
+    final current = products[index];
+    final nextStock = current.availableStock + delta;
+    if (nextStock < current.bookedStock) {
+      return 'Stok tidak boleh kurang dari jumlah yang sedang dipesan pembeli';
     }
+
+    final nextProducts = List<Product>.from(products);
+    nextProducts[index] = _withStock(current, nextStock);
+    products = nextProducts;
+    _stockVersion++;
+    _pendingDeltas[productId] = (_pendingDeltas[productId] ?? 0) + delta;
+    final completer = Completer<String?>();
+    _pendingStockWaiters.putIfAbsent(productId, () => []).add(completer);
+    notifyListeners();
+
+    _stockFlushTimer?.cancel();
+    _stockFlushTimer = Timer(
+      const Duration(milliseconds: 140),
+      _flushPendingStock,
+    );
+    return completer.future;
+  }
+
+  Future<void> _flushPendingStock() async {
+    if (_disposed || _stockFlushing || _pendingDeltas.isEmpty) return;
+    _stockFlushing = true;
+    final batch = Map<String, int>.from(_pendingDeltas);
+    final waiters = Map<String, List<Completer<String?>>>.from(
+      _pendingStockWaiters,
+    );
+    _pendingStockWaiters.clear();
+    try {
+      for (final entry in batch.entries) {
+        final productId = entry.key;
+        final delta = entry.value;
+        final productWaiters = waiters[productId] ?? const [];
+        try {
+          await repo.adjustStock(productId, delta);
+          _stockVersion++;
+          _removePendingDelta(productId, delta);
+          for (final c in productWaiters) {
+            if (!c.isCompleted) c.complete(null);
+          }
+        } catch (e) {
+          _stockVersion++;
+          _removePendingDelta(productId, delta);
+          _revertOptimisticStock(productId, delta);
+          final message = friendlyError(e);
+          for (final c in productWaiters) {
+            if (!c.isCompleted) c.complete(message);
+          }
+        }
+      }
+    } finally {
+      _stockFlushing = false;
+    }
+    if (_disposed) return;
+    if (_pendingDeltas.isNotEmpty) {
+      _stockFlushTimer?.cancel();
+      _stockFlushTimer = Timer(
+        const Duration(milliseconds: 140),
+        _flushPendingStock,
+      );
+    } else {
+      _scheduleStockRefresh();
+    }
+  }
+
+  void _removePendingDelta(String productId, int delta) {
+    final left = (_pendingDeltas[productId] ?? 0) - delta;
+    if (left == 0) {
+      _pendingDeltas.remove(productId);
+    } else {
+      _pendingDeltas[productId] = left;
+    }
+  }
+
+  void _revertOptimisticStock(String productId, int delta) {
+    final index = products.indexWhere((p) => p.id == productId);
+    if (index < 0) return;
+    final p = products[index];
+    final reverted = math.max(p.bookedStock, p.availableStock - delta);
+    final next = List<Product>.from(products);
+    next[index] = _withStock(p, reverted);
+    products = next;
+    notifyListeners();
   }
 
   Future<String?> updateProduct({
@@ -440,24 +569,38 @@ class AppController extends ChangeNotifier {
     }
 
     merged.sort((a, b) => a.currentAvailable.compareTo(b.currentAvailable));
+    merged.removeWhere((a) => _confirmedStock.contains(
+          a.productId.isEmpty ? a.id : a.productId,
+        ));
     return merged;
   }
 
+  final _pendingStock = <String>{};
+  final _confirmedStock = <String>{};
+  bool _disposed = false;
+  int _snapshot = 0;
+
   Future<String?> applyRestockAlert(String alertId) async {
+    final alert = syncedRestockAlerts.where((a) => a.id == alertId).firstOrNull;
+    if (alert == null) return 'Saran stok sudah tidak aktif.';
+    final key = alert.productId.isEmpty ? alertId : alert.productId;
+    if (!_pendingStock.add(key)) return 'Stok sedang diperbarui.';
     try {
       if (alertId.startsWith('sync:')) {
         final productId = alertId.substring(5);
-        final matched = syncedRestockAlerts.where((a) => a.id == alertId);
-        final qty = matched.isNotEmpty
-            ? matched.first.recommendedRestockQty
-            : 10;
+        final qty = alert.recommendedRestockQty;
         await repo.adjustStock(productId, qty);
       } else {
         await repo.applyRestockAlert(alertId);
       }
-      await refresh();
+      if (!_disposed) {
+        _confirmedStock.add(key);
+        _debounce?.cancel();
+        _debounce = Timer(const Duration(milliseconds: 180), refresh);
+      }
       return null;
     } catch (e) {
+      _pendingStock.remove(key);
       return friendlyError(e);
     }
   }
@@ -579,7 +722,15 @@ class AppController extends ChangeNotifier {
 
   @override
   void dispose() {
+    _disposed = true;
     _debounce?.cancel();
+    _stockFlushTimer?.cancel();
+    for (final waiters in _pendingStockWaiters.values) {
+      for (final c in waiters) {
+        if (!c.isCompleted) c.complete(null);
+      }
+    }
+    _pendingStockWaiters.clear();
     if (_channel != null) {
       Supabase.instance.client.removeChannel(_channel!);
     }

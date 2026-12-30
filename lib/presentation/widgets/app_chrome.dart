@@ -13,7 +13,14 @@ import 'about_sheet.dart';
 import 'liquid_glass.dart';
 import 'notification_center_sheet.dart';
 
+import 'floating_glass_nav.dart';
+
 export 'floating_glass_nav.dart';
+
+EdgeInsets tabInsets(BuildContext context) => EdgeInsets.only(
+  bottom: MediaQuery.paddingOf(context).bottom + FloatingGlassNav.barHeight +
+      FloatingGlassNav.bottomMargin + AppSpacing.md,
+);
 
 /// Header Frost-Navy atas yang konsisten di semua 5 tab utama (parity Stitch).
 class FrostHeader extends StatefulWidget {
@@ -91,7 +98,7 @@ class _FrostHeaderState extends State<FrostHeader> {
         frost: 0.45,
         sheenAlpha: 0.18,
         borderRadius: const BorderRadius.vertical(
-          top: Radius.circular(30),
+          top: Radius.zero,
           bottom: Radius.circular(AppRadius.xl + 4),
         ),
         padding: EdgeInsets.fromLTRB(

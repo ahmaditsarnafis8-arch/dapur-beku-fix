@@ -5,6 +5,7 @@ import '../../core/theme/app_spacing.dart';
 import '../../core/theme/app_text.dart';
 import '../../core/utils/formatters.dart';
 import '../../data/models/order_record.dart';
+import '../../data/models/restock_alert.dart';
 import '../../state/app_controller.dart';
 import '../widgets/app_chrome.dart';
 import '../widgets/liquid_glass.dart';
@@ -87,7 +88,7 @@ class _JadwalScreenState extends State<JadwalScreen> {
     return RefreshIndicator(
       onRefresh: widget.controller.refresh,
       child: ListView(
-        padding: const EdgeInsets.only(bottom: AppSpacing.navClearance),
+        padding: tabInsets(context),
         children: [
           StaggerItem(
             index: 0,
@@ -134,30 +135,80 @@ class _JadwalScreenState extends State<JadwalScreen> {
                     ),
                     child: Stack(
                       children: [
-                        AnimatedAlign(
-                          duration: switchDuration,
-                          curve: Curves.easeOutCubic,
-                          alignment: _showKirim
-                              ? Alignment.centerLeft
-                              : Alignment.centerRight,
-                          child: FractionallySizedBox(
-                            widthFactor: 0.5,
-                            heightFactor: 1.0,
-                            child: DecoratedBox(
-                              decoration: BoxDecoration(
-                                color: palette.surfaceLowest,
-                                borderRadius: BorderRadius.circular(
-                                  AppRadius.sm,
-                                ),
-                                boxShadow: [
-                                  BoxShadow(
-                                    color: palette.onSurface.withValues(
-                                      alpha: 0.06,
+                        Positioned.fill(
+                          child: RepaintBoundary(
+                            child: TweenAnimationBuilder<double>(
+                              tween: Tween<double>(end: _showKirim ? 0 : 1),
+                              duration: disableAnimations
+                                  ? Duration.zero
+                                  : const Duration(milliseconds: 410),
+                              curve: const Cubic(0.32, 0, 0.22, 1),
+                              builder: (context, progress, child) {
+                                // Kedua tepi menempuh lintasan berbeda. Saat
+                                // arah dibalik, bentuk tetap mengikuti posisi.
+                                final t = progress;
+                                final left = t * t * (1.28 - 0.28 * t);
+                                final u = 1 - t;
+                                final right = 1 - u * u * (1.28 - 0.28 * u);
+                                final stretch = right - left;
+                                return FractionalTranslation(
+                                  translation: Offset(left / 2, 0),
+                                  child: Transform.scale(
+                                    alignment: Alignment.centerLeft,
+                                    scaleX: 1 + stretch,
+                                    scaleY: 1 - 0.22 * stretch,
+                                    child: Stack(
+                                      fit: StackFit.expand,
+                                      children: [
+                                        child!,
+                                        Align(
+                                          alignment: Alignment.centerLeft,
+                                          child: FractionallySizedBox(
+                                            widthFactor: 0.5,
+                                            heightFactor: 1,
+                                            child: DecoratedBox(
+                                              decoration: BoxDecoration(
+                                                borderRadius: BorderRadius.circular(AppRadius.sm),
+                                                gradient: LinearGradient(
+                                                  begin: Alignment(2 * t - 1.6, -1),
+                                                  end: Alignment(2 * t - 0.4, 1),
+                                                  colors: [
+                                                    Colors.transparent,
+                                                    Colors.white.withValues(alpha: stretch * 0.52),
+                                                    Colors.transparent,
+                                                  ],
+                                                ),
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                      ],
                                     ),
-                                    blurRadius: 6,
-                                    offset: const Offset(0, 2),
                                   ),
-                                ],
+                                );
+                              },
+                              child: Align(
+                                alignment: Alignment.centerLeft,
+                                child: FractionallySizedBox(
+                                  widthFactor: 0.5,
+                                  heightFactor: 1,
+                                  child: DecoratedBox(
+                                    decoration: BoxDecoration(
+                                      color: palette.surfaceLowest,
+                                      borderRadius: BorderRadius.circular(AppRadius.sm),
+                                      border: Border.all(
+                                        color: Colors.white.withValues(alpha: 0.24),
+                                      ),
+                                      boxShadow: [
+                                        BoxShadow(
+                                          color: palette.onSurface.withValues(alpha: 0.09),
+                                          blurRadius: 5,
+                                          offset: const Offset(0, 2),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
                               ),
                             ),
                           ),
@@ -357,32 +408,10 @@ class _JadwalScreenState extends State<JadwalScreen> {
                                             ),
                                             SizedBox(
                                               width: double.infinity,
-                                              child: FilledButton.icon(
-                                                onPressed: () async {
-                                                  final err = await widget
-                                                      .controller
-                                                      .applyRestockAlert(
-                                                        alert.id,
-                                                      );
-                                                  if (!context.mounted) return;
-                                                  ScaffoldMessenger.of(
-                                                    context,
-                                                  ).showSnackBar(
-                                                    SnackBar(
-                                                      content: Text(
-                                                        err ??
-                                                            'Stok ${alert.productName} ditambah +${alert.recommendedRestockQty}.',
-                                                      ),
-                                                    ),
-                                                  );
-                                                },
-                                                icon: const Icon(
-                                                  Icons.add_circle_outline,
-                                                  size: 18,
-                                                ),
-                                                label: Text(
-                                                  'Tambah Stok (+${alert.recommendedRestockQty})',
-                                                ),
+                                              child: _RestockButton(
+                                                key: ValueKey(alert.id),
+                                                controller: widget.controller,
+                                                alert: alert,
                                               ),
                                             ),
                                           ],
@@ -703,4 +732,46 @@ class _DeliveryCard extends StatelessWidget {
       ),
     );
   }
+}
+
+class _RestockButton extends StatefulWidget {
+  const _RestockButton({super.key, required this.controller, required this.alert});
+  final AppController controller;
+  final RestockAlert alert;
+
+  @override
+  State<_RestockButton> createState() => _RestockButtonState();
+}
+
+class _RestockButtonState extends State<_RestockButton> {
+  bool _busy = false;
+  bool _saved = false;
+
+  Future<void> _submit() async {
+    if (_busy) return;
+    final alert = widget.alert;
+    final messenger = ScaffoldMessenger.of(context);
+    setState(() => _busy = true);
+    final error = await widget.controller.applyRestockAlert(alert.id);
+    if (mounted) {
+      setState(() {
+        _saved = error == null;
+        _busy = _saved;
+      });
+    }
+    if (!messenger.mounted) return;
+    messenger
+      ..removeCurrentSnackBar()
+      ..showSnackBar(SnackBar(
+        duration: Duration(seconds: error == null ? 2 : 4),
+        content: Text(error ?? 'Stok ${alert.productName} ditambah +${alert.recommendedRestockQty}.'),
+      ));
+  }
+
+  @override
+  Widget build(BuildContext context) => FilledButton.icon(
+    onPressed: _busy ? null : _submit,
+    icon: Icon(_saved ? Icons.check : _busy ? Icons.schedule : Icons.add_circle_outline, size: 18),
+    label: Text(_saved ? 'Tersimpan' : _busy ? 'Menyimpan…' : 'Tambah Stok (+${widget.alert.recommendedRestockQty})'),
+  );
 }

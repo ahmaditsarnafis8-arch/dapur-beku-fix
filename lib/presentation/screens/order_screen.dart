@@ -33,15 +33,12 @@ class _OrderScreenState extends State<OrderScreen> {
   Widget build(BuildContext context) {
     final palette = context.palette;
     final orders = widget.controller.activeOrders;
-    final dikemasCount = orders
-        .where((o) => o.normalizedStatus == 'Dikemas')
-        .length;
-    final siapCount = orders
-        .where((o) => o.normalizedStatus == 'Siap Kirim')
-        .length;
-    final selesaiCount = orders
-        .where((o) => o.normalizedStatus == 'Selesai')
-        .length;
+    final dikemasCount =
+        orders.where((o) => o.normalizedStatus == 'Dikemas').length;
+    final siapCount =
+        orders.where((o) => o.normalizedStatus == 'Siap Kirim').length;
+    final selesaiCount =
+        orders.where((o) => o.normalizedStatus == 'Selesai').length;
 
     final filtered = orders.where((o) {
       return switch (_filter) {
@@ -55,7 +52,7 @@ class _OrderScreenState extends State<OrderScreen> {
     return RefreshIndicator(
       onRefresh: widget.controller.refresh,
       child: ListView(
-        padding: const EdgeInsets.only(bottom: AppSpacing.navClearance),
+        padding: tabInsets(context),
         children: [
           StaggerItem(
             index: 0,
@@ -94,43 +91,73 @@ class _OrderScreenState extends State<OrderScreen> {
                                 'Total Pendapatan',
                                 style: AppText.labelMd(context),
                               ),
-                              const SizedBox(height: 2),
-                              Text(
-                                formatRupiah(widget.controller.totalRevenue),
-                                style: AppText.monoMd(
-                                  context,
-                                  color: palette.primary,
-                                  size: 18,
-                                  weight: FontWeight.w700,
+                              const SizedBox(height: AppSpacing.xs),
+                              FittedBox(
+                                fit: BoxFit.scaleDown,
+                                alignment: Alignment.centerLeft,
+                                child: Text(
+                                  formatRupiah(widget.controller.totalRevenue),
+                                  style: AppText.monoMd(
+                                    context,
+                                    color: Colors.black,
+                                    size: 18,
+                                    weight: FontWeight.w700,
+                                  ),
                                 ),
                               ),
                             ],
                           ),
                         ),
                         Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 14,
-                            vertical: 10,
+                          width: 1,
+                          height: 40,
+                          margin: const EdgeInsets.symmetric(
+                            horizontal: AppSpacing.lg,
                           ),
-                          decoration: BoxDecoration(
-                            color: palette.surfaceLow,
-                            borderRadius: BorderRadius.circular(AppRadius.md),
-                          ),
-                          child: Column(
-                            children: [
-                              Text(
+                          color: palette.outlineVariant.withValues(alpha: 0.7),
+                        ),
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.end,
+                          children: [
+                            Container(
+                              width: 44,
+                              height: 44,
+                              alignment: Alignment.center,
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                gradient: LinearGradient(
+                                  begin: Alignment.topLeft,
+                                  end: Alignment.bottomRight,
+                                  colors: [
+                                    palette.primary.withValues(alpha: 0.20),
+                                    palette.primary.withValues(alpha: 0.07),
+                                  ],
+                                ),
+                                border: Border.all(
+                                  color: palette.primary.withValues(alpha: 0.24),
+                                ),
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: palette.primary.withValues(alpha: 0.14),
+                                    blurRadius: 12,
+                                    offset: const Offset(0, 4),
+                                  ),
+                                ],
+                              ),
+                              child: Text(
                                 '${orders.length}',
                                 style: AppText.headlineMd(
                                   context,
                                   color: palette.primary,
-                                ),
+                                ).copyWith(fontSize: 22, height: 1.0),
                               ),
-                              Text(
-                                'Pesanan Masuk',
-                                style: AppText.labelSm(context),
-                              ),
-                            ],
-                          ),
+                            ),
+                            const SizedBox(height: AppSpacing.xs),
+                            Text(
+                              'Pesanan Masuk',
+                              style: AppText.labelSm(context),
+                            ),
+                          ],
                         ),
                       ],
                     ),
@@ -140,30 +167,36 @@ class _OrderScreenState extends State<OrderScreen> {
 
                 StaggerItem(
                   index: 3,
-                  child: SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
                     child: Row(
+                      mainAxisSize: MainAxisSize.min,
                       children: [
                         LiquidChip(
-                          label: 'Semua (${orders.length})',
+                          label: 'Semua',
+                          count: orders.length,
                           selected: _filter == 'semua',
                           onTap: () => setState(() => _filter = 'semua'),
                         ),
                         const SizedBox(width: AppSpacing.sm),
                         LiquidChip(
-                          label: 'Dikemas ($dikemasCount)',
+                          label: 'Dikemas',
+                          count: dikemasCount,
                           selected: _filter == 'dikemas',
                           onTap: () => setState(() => _filter = 'dikemas'),
                         ),
                         const SizedBox(width: AppSpacing.sm),
                         LiquidChip(
-                          label: 'Siap Kirim ($siapCount)',
+                          label: 'Siap Kirim',
+                          count: siapCount,
                           selected: _filter == 'siap',
                           onTap: () => setState(() => _filter = 'siap'),
                         ),
                         const SizedBox(width: AppSpacing.sm),
                         LiquidChip(
-                          label: 'Selesai ($selesaiCount)',
+                          label: 'Selesai',
+                          count: selesaiCount,
                           selected: _filter == 'selesai',
                           onTap: () => setState(() => _filter = 'selesai'),
                         ),
@@ -257,8 +290,8 @@ class _OrderCard extends StatelessWidget {
                         color: order.isPaid
                             ? palette.success
                             : (order.isCashOnDelivery
-                                  ? palette.warning
-                                  : palette.secondary),
+                                ? palette.warning
+                                : palette.secondary),
                       ),
                     ),
                   ],
@@ -315,19 +348,25 @@ class _OrderCard extends StatelessWidget {
           const Divider(),
           const SizedBox(height: AppSpacing.sm),
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Text(
-                'Masuk ${formatTime(order.createdAt)} • ${order.deliveryMethod}',
+                'Masuk ${formatTime(order.createdAt)}',
                 style: AppText.monoMd(context),
               ),
-              Text(
-                formatRupiah(order.totalAmount),
-                style: AppText.monoMd(
-                  context,
-                  color: palette.primary,
-                  weight: FontWeight.w700,
-                  size: 14,
+              const SizedBox(width: AppSpacing.sm),
+              Expanded(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerRight,
+                  child: Text(
+                    formatRupiah(order.totalAmount),
+                    style: AppText.monoMd(
+                      context,
+                      color: Colors.black,
+                      weight: FontWeight.w700,
+                      size: 14,
+                    ),
+                  ),
                 ),
               ),
             ],

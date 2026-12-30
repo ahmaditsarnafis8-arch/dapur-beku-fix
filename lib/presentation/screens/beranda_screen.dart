@@ -40,7 +40,7 @@ class BerandaScreen extends StatelessWidget {
     return RefreshIndicator(
       onRefresh: controller.refresh,
       child: ListView(
-        padding: const EdgeInsets.only(bottom: AppSpacing.navClearance),
+        padding: tabInsets(context),
         children: [
           StaggerItem(
             index: 0,
@@ -80,14 +80,17 @@ class BerandaScreen extends StatelessWidget {
                           onAction: () => onNavigateTab(3),
                         ),
                         const SizedBox(height: AppSpacing.md),
-                        for (final a in approvals.take(3)) ...[
-                          _HitlCard(approval: a, controller: controller),
-                          const SizedBox(height: AppSpacing.md),
+                        for (var i = 0; i < approvals.take(3).length; i++) ...[
+                          if (i > 0) const SizedBox(height: AppSpacing.md),
+                          _HitlCard(
+                            approval: approvals[i],
+                            controller: controller,
+                          ),
                         ],
-                        const SizedBox(height: AppSpacing.md),
                       ],
                     ),
                   ),
+                  const SizedBox(height: AppSpacing.section),
                 ],
 
                 // Section 1: Stok Perlu Perhatian
@@ -113,11 +116,9 @@ class BerandaScreen extends StatelessWidget {
                           padding: EdgeInsets.zero,
                           child: Column(
                             children: [
-                              for (
-                                var i = 0;
-                                i < attention.take(4).length;
-                                i++
-                              ) ...[
+                              for (var i = 0;
+                                  i < attention.take(4).length;
+                                  i++) ...[
                                 if (i > 0) const Divider(),
                                 _StockAttentionRow(
                                   product: attention[i],
@@ -152,7 +153,8 @@ class BerandaScreen extends StatelessWidget {
                               'Pesanan dengan jadwal hari ini akan tampil di sini.',
                         )
                       else
-                        for (final order in deliveries.take(3)) ...[
+                        for (var i = 0; i < deliveries.take(3).length; i++) ...[
+                          if (i > 0) const SizedBox(height: AppSpacing.md),
                           SurfaceCard(
                             onTap: () => onNavigateTab(3),
                             child: Row(
@@ -165,9 +167,10 @@ class BerandaScreen extends StatelessWidget {
                                       Row(
                                         children: [
                                           Text(
-                                            order.scheduledTime.isEmpty
-                                                ? formatTime(order.createdAt)
-                                                : order.scheduledTime,
+                                            deliveries[i].scheduledTime.isEmpty
+                                                ? formatTime(
+                                                    deliveries[i].createdAt)
+                                                : deliveries[i].scheduledTime,
                                             style: AppText.monoMd(
                                               context,
                                               color: palette.primary,
@@ -177,7 +180,7 @@ class BerandaScreen extends StatelessWidget {
                                           const SizedBox(width: AppSpacing.sm),
                                           Expanded(
                                             child: Text(
-                                              '${order.customerName} (WA)',
+                                              '${deliveries[i].customerName} (WA)',
                                               style: AppText.titleMd(context),
                                               maxLines: 1,
                                               overflow: TextOverflow.ellipsis,
@@ -190,21 +193,23 @@ class BerandaScreen extends StatelessWidget {
                                         spacing: 6,
                                         runSpacing: 4,
                                         children: [
-                                          DeliveryTypePill(order: order),
-                                          if (order.isDeliveryOrder &&
-                                              order.scheduledDateTime != null)
+                                          DeliveryTypePill(
+                                              order: deliveries[i]),
+                                          if (deliveries[i].isDeliveryOrder &&
+                                              deliveries[i].scheduledDateTime !=
+                                                  null)
                                             DeliveryCountdownBadge(
-                                              targetTime:
-                                                  order.scheduledDateTime!,
-                                              timeLabel:
-                                                  order.formattedScheduledTime,
+                                              targetTime: deliveries[i]
+                                                  .scheduledDateTime!,
+                                              timeLabel: deliveries[i]
+                                                  .formattedScheduledTime,
                                               compact: true,
                                             ),
                                         ],
                                       ),
                                       const SizedBox(height: AppSpacing.xs),
                                       Text(
-                                        order.itemsSummary,
+                                        deliveries[i].itemsSummary,
                                         style: AppText.bodyMd(context),
                                         maxLines: 2,
                                         overflow: TextOverflow.ellipsis,
@@ -214,23 +219,24 @@ class BerandaScreen extends StatelessWidget {
                                 ),
                                 const SizedBox(width: AppSpacing.sm),
                                 StatusPill(
-                                  label: order.normalizedStatus,
-                                  icon: order.normalizedStatus == 'Siap Kirim'
+                                  label: deliveries[i].normalizedStatus,
+                                  icon: deliveries[i].normalizedStatus ==
+                                          'Siap Kirim'
                                       ? Icons.check_circle_outline
                                       : Icons.schedule,
-                                  tone: order.normalizedStatus == 'Siap Kirim'
+                                  tone: deliveries[i].normalizedStatus ==
+                                          'Siap Kirim'
                                       ? BadgeTone.success
                                       : BadgeTone.warning,
                                 ),
                               ],
                             ),
                           ),
-                          const SizedBox(height: AppSpacing.md),
                         ],
                     ],
                   ),
                 ),
-                const SizedBox(height: AppSpacing.md),
+                const SizedBox(height: AppSpacing.section),
 
                 // Section 3: Jadwal Restock
                 StaggerItem(
@@ -238,7 +244,16 @@ class BerandaScreen extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Text('Jadwal Isi Ulang', style: AppText.titleMd(context)),
+                      SizedBox(
+                        height: 40,
+                        child: Align(
+                          alignment: Alignment.centerLeft,
+                          child: Text(
+                            'Jadwal Isi Ulang',
+                            style: AppText.titleMd(context),
+                          ),
+                        ),
+                      ),
                       const SizedBox(height: AppSpacing.md),
                       SurfaceCard(
                         child: Column(
@@ -338,7 +353,6 @@ class _SummaryCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final palette = context.palette;
     return SurfaceCard(
       padding: const EdgeInsets.symmetric(
         horizontal: AppSpacing.md + 2,
@@ -349,19 +363,33 @@ class _SummaryCard extends StatelessWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text('Total Pendapatan', style: AppText.labelMd(context)),
               Text(
-                formatRupiah(controller.totalRevenue),
-                style: AppText.monoMd(
+                'Total Pendapatan',
+                style: AppText.labelMd(
                   context,
-                  color: palette.primary,
-                  size: 15,
-                  weight: FontWeight.w700,
+                  color: Colors.black87,
+                ).copyWith(
+                    fontSize: 13, height: 18 / 13, fontWeight: FontWeight.w600),
+              ),
+              const SizedBox(width: AppSpacing.sm),
+              Flexible(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerRight,
+                  child: Text(
+                    formatRupiah(controller.totalRevenue),
+                    style: AppText.monoMd(
+                      context,
+                      color: const Color(0xFF111827),
+                      size: 15,
+                      weight: FontWeight.w700,
+                    ).copyWith(height: 22.8 / 15),
+                  ),
                 ),
               ),
             ],
           ),
-          const SizedBox(height: AppSpacing.sm + 2),
+          const SizedBox(height: AppSpacing.md),
           Row(
             children: [
               Expanded(
@@ -396,22 +424,40 @@ class _MetricTile extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(
         horizontal: AppSpacing.md,
-        vertical: AppSpacing.sm + 2,
+        vertical: AppSpacing.lg,
       ),
       decoration: BoxDecoration(
         color: context.palette.surfaceLow,
         borderRadius: BorderRadius.circular(AppRadius.md),
       ),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisAlignment: MainAxisAlignment.center,
+        crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          Text(label, style: AppText.labelSm(context)),
-          const SizedBox(height: 1),
           Text(
-            value,
-            style: AppText.displayMobile(context).copyWith(
-              fontSize: 22,
-              height: 26 / 22,
+            label,
+            textAlign: TextAlign.center,
+            style: AppText.labelSm(context).copyWith(
+              fontSize: 12.5,
+              height: 16 / 12.5,
+              letterSpacing: 0.25,
+              fontWeight: FontWeight.w500,
+              color: Colors.black87,
+            ),
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              value,
+              textAlign: TextAlign.center,
+              style: AppText.displayMobile(context).copyWith(
+                fontSize: 30,
+                height: 1.1,
+                letterSpacing: -0.3,
+                fontWeight: FontWeight.w700,
+                color: context.palette.primary,
+              ),
             ),
           ),
         ],
@@ -433,17 +479,30 @@ class _SectionHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [
-        Expanded(child: Text(title, style: AppText.titleMd(context))),
-        TextButton.icon(
-          onPressed: onAction,
-          iconAlignment: IconAlignment.end,
-          icon: const Icon(Icons.chevron_right, size: 18),
-          label: Text(actionLabel),
-        ),
-      ],
+    return SizedBox(
+      height: 40,
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Expanded(
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: Text(title, style: AppText.titleMd(context)),
+            ),
+          ),
+          TextButton.icon(
+            onPressed: onAction,
+            iconAlignment: IconAlignment.end,
+            style: TextButton.styleFrom(
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              minimumSize: const Size(0, 36),
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+            ),
+            icon: const Icon(Icons.chevron_right, size: 18),
+            label: Text(actionLabel),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -506,8 +565,8 @@ class _HitlCard extends StatelessWidget {
     final canApprove = approval.isExactMatchFor(orderTotal);
     final disabledLabel =
         approval.detectedAmount > 0 && approval.detectedAmount < orderTotal
-        ? 'Nominal kurang'
-        : 'Nominal sesuai belum cocok';
+            ? 'Nominal kurang'
+            : 'Nominal sesuai belum cocok';
     final disabledReason = approval.rejectReasonOrSuggestedFor(orderTotal);
 
     return SurfaceCard(

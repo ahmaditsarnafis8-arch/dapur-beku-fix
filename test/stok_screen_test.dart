@@ -354,7 +354,12 @@ void main() {
         await tester.tap(find.text('Hapus Menu Permanen'));
         await tester.pumpAndSettle();
         expect(find.text('Hapus Menu?'), findsOneWidget);
-        await tester.tap(find.widgetWithText(FilledButton, 'Hapus'));
+        await tester.tap(
+          find.descendant(
+            of: find.byType(AlertDialog),
+            matching: find.widgetWithText(FilledButton, 'Hapus'),
+          ),
+        );
         await tester.pumpAndSettle();
         expect(controller.deleteCalls, 1);
 
