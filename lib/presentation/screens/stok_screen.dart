@@ -99,6 +99,17 @@ class _StokScreenState extends State<StokScreen> {
                         icon: const Icon(Icons.add, size: 18),
                         label: const Text('Menu'),
                       ),
+                      const SizedBox(width: AppSpacing.sm),
+                      FilledButton.tonalIcon(
+                        style: FilledButton.styleFrom(
+                          backgroundColor: palette.secondaryContainer,
+                          foregroundColor: palette.error,
+                          iconColor: palette.error,
+                        ),
+                        onPressed: _openDeleteStockSheet,
+                        icon: const Icon(Icons.delete_outline, size: 18),
+                        label: const Text('Hapus'),
+                      ),
                     ],
                   ),
                 ),
@@ -179,9 +190,10 @@ class _StokScreenState extends State<StokScreen> {
                                         .adjustStock(filtered[i].id, delta);
                                     if (err != null && context.mounted) {
                                       ScaffoldMessenger.of(context)
-                                          .showSnackBar(
-                                        SnackBar(content: Text(err)),
-                                      );
+                                        ..hideCurrentSnackBar()
+                                        ..showSnackBar(
+                                          SnackBar(content: Text(err)),
+                                        );
                                     }
                                   },
                                 ),
@@ -223,6 +235,15 @@ class _StokScreenState extends State<StokScreen> {
         onRequestDelete: () => _confirmDeleteProduct(context, product),
       ),
     );
+  }
+
+  Future<void> _openDeleteStockSheet() async {
+    final product = await showCenteredScaleDialog<Product>(
+      context: context,
+      builder: (ctx) => _DeleteStockDialog(controller: widget.controller),
+    );
+    if (product == null || !mounted) return;
+    await _confirmDeleteProduct(context, product);
   }
 
   Future<void> _confirmDeleteProduct(
@@ -1161,6 +1182,137 @@ class _StepperButton extends StatelessWidget {
           icon,
           size: 18,
           color: filled ? palette.onSecondaryContainer : palette.onSurface,
+        ),
+      ),
+    );
+  }
+}
+
+class _DeleteStockDialog extends StatelessWidget {
+  const _DeleteStockDialog({required this.controller});
+
+  final AppController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.palette;
+    final maxHeight = MediaQuery.sizeOf(context).height * 0.72;
+
+    return Dialog(
+      backgroundColor: palette.surfaceLowest,
+      surfaceTintColor: Colors.transparent,
+      insetPadding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.lg,
+        vertical: AppSpacing.xl,
+      ),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppRadius.xl),
+        side: BorderSide(color: palette.outlineVariant),
+      ),
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxWidth: 360, maxHeight: maxHeight),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.xl,
+            AppSpacing.xl,
+            AppSpacing.xl,
+            AppSpacing.md,
+          ),
+          child: ListenableBuilder(
+            listenable: controller,
+            builder: (context, _) {
+              final products = controller.products;
+              return Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Center(
+                    child: CircleAvatar(
+                      radius: 22,
+                      backgroundColor: palette.secondaryContainer,
+                      child: Icon(Icons.inventory_2_outlined,
+                          color: palette.onSecondaryContainer),
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.sm),
+                  Text('Hapus Stok',
+                      textAlign: TextAlign.center,
+                      style: AppText.headlineMd(context)),
+                  const SizedBox(height: AppSpacing.xs),
+                  Text(
+                    'Pilih produk untuk dihapus permanen dari katalog.',
+                    textAlign: TextAlign.center,
+                    style: AppText.bodyMd(context),
+                  ),
+                  const SizedBox(height: AppSpacing.lg),
+                  if (products.isEmpty)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(
+                        vertical: AppSpacing.xl,
+                      ),
+                      child: Text(
+                        'Belum ada produk untuk dihapus.',
+                        textAlign: TextAlign.center,
+                        style: AppText.bodyMd(context),
+                      ),
+                    )
+                  else
+                    Flexible(
+                      child: ListView.separated(
+                        shrinkWrap: true,
+                        itemCount: products.length,
+                        padding: EdgeInsets.zero,
+                        separatorBuilder: (context, index) => Divider(
+                          color: palette.outlineVariant.withValues(alpha: 0.48),
+                        ),
+                        itemBuilder: (ctx, i) {
+                          final product = products[i];
+                          return ListTile(
+                            contentPadding: EdgeInsets.zero,
+                            title: Text(
+                              product.nama,
+                              style: AppText.titleMd(context),
+                            ),
+                            subtitle: Wrap(
+                              spacing: AppSpacing.sm,
+                              runSpacing: AppSpacing.xs,
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              children: [
+                                Text(
+                                  '${formatRupiah(product.harga)}/${product.satuan}',
+                                  style: AppText.monoMd(context, size: 12),
+                                ),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 8, vertical: 2),
+                                  decoration: BoxDecoration(
+                                    color: palette.secondaryContainer,
+                                    borderRadius: BorderRadius.circular(99),
+                                  ),
+                                  child: Text(
+                                    'Stok ${product.availableStock}',
+                                    style: AppText.labelSm(context,
+                                        color: palette.onSecondaryContainer),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            trailing: CircleAvatar(
+                              radius: 18,
+                              backgroundColor:
+                                  palette.error.withValues(alpha: 0.08),
+                              child: Icon(Icons.delete_outline_rounded,
+                                  color: palette.error, size: 20),
+                            ),
+                            onTap: () => Navigator.pop(context, product),
+                          );
+                        },
+                      ),
+                    ),
+                ],
+              );
+            },
+          ),
         ),
       ),
     );
