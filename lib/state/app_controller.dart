@@ -549,7 +549,8 @@ class AppController extends ChangeNotifier {
     for (final p in attentionProducts) {
       if (coveredProductIds.contains(p.id)) continue;
       final isOut = p.status == StockStatus.habis;
-      final targetStock = math.max(p.minStock * 2, p.minStock + 5);
+      final threshold = p.lowStockThreshold;
+      final targetStock = math.max(threshold * 2, threshold + 5);
       final recommendedQty = math.max(1, targetStock - p.readyStock);
       merged.add(
         RestockAlert(
@@ -557,11 +558,11 @@ class AppController extends ChangeNotifier {
           productId: p.id,
           productName: p.nama,
           currentAvailable: p.readyStock,
-          minStock: p.minStock,
+          minStock: threshold,
           recommendedRestockQty: recommendedQty,
           aiReason: isOut
               ? 'Stok ${p.nama} sudah habis (0 ${p.satuan}). Segera isi ulang agar pesanan tidak tertunda.'
-              : 'Stok ${p.nama} menipis (${p.readyStock} ${p.satuan}, minimum ${p.minStock} ${p.satuan}). Disarankan segera isi ulang.',
+              : 'Stok ${p.nama} menipis (${p.readyStock} ${p.satuan}, minimum $threshold ${p.satuan}). Disarankan segera isi ulang.',
           isResolved: false,
           createdAt: p.updatedAt,
         ),
@@ -580,16 +581,15 @@ class AppController extends ChangeNotifier {
   bool _disposed = false;
   int _snapshot = 0;
 
-  Future<String?> applyRestockAlert(String alertId) async {
+  Future<String?> applyRestockAlert(String alertId, {int? qty}) async {
     final alert = syncedRestockAlerts.where((a) => a.id == alertId).firstOrNull;
     if (alert == null) return 'Saran stok sudah tidak aktif.';
+    final amount = (qty ?? alert.recommendedRestockQty).clamp(1, 9999);
     final key = alert.productId.isEmpty ? alertId : alert.productId;
     if (!_pendingStock.add(key)) return 'Stok sedang diperbarui.';
     try {
-      if (alertId.startsWith('sync:')) {
-        final productId = alertId.substring(5);
-        final qty = alert.recommendedRestockQty;
-        await repo.adjustStock(productId, qty);
+      if (alert.productId.isNotEmpty) {
+        await repo.adjustStock(alert.productId, amount);
       } else {
         await repo.applyRestockAlert(alertId);
       }

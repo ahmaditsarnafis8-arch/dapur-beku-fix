@@ -1007,6 +1007,27 @@ class _SnowstormPressableState extends State<SnowstormPressable> {
 }
 
 /// Chip filter kaca cair (pengganti chip lama di tab Stok & Order).
+class LiquidFilterRow extends StatelessWidget {
+  const LiquidFilterRow({super.key, required this.child});
+
+  final Row child;
+
+  @override
+  Widget build(BuildContext context) {
+    // Reserve the widest slot for Siap Kirim / Menipis.
+    const weights = [23, 25, 28, 24];
+    final chips = child.children.whereType<LiquidChip>().toList();
+    return Row(
+      children: [
+        for (var i = 0; i < chips.length; i++) ...[
+          if (i > 0) const SizedBox(width: 6),
+          Expanded(flex: weights[i], child: chips[i]),
+        ],
+      ],
+    );
+  }
+}
+
 class LiquidChip extends StatelessWidget {
   const LiquidChip({
     super.key,
@@ -1064,38 +1085,47 @@ class LiquidChip extends StatelessWidget {
       semanticsLabel: count == null ? label : '$label ($count)',
       semanticsSelected: selected,
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(label, style: AppText.labelMd(context, color: textColor)),
-            if (count != null) ...[
-              const SizedBox(width: 7),
-              Container(
-                constraints: const BoxConstraints(minWidth: 22),
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: selected
-                      ? Colors.white.withValues(alpha: 0.16)
-                      : palette.primary.withValues(
-                          alpha: isDark ? 0.16 : 0.09,
+        padding: count == null
+            ? const EdgeInsets.symmetric(horizontal: 14, vertical: 10)
+            : const EdgeInsets.symmetric(horizontal: 5),
+        child: SizedBox(
+            height: count == null ? null : 38,
+            child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(label,
+                        style: AppText.labelMd(context, color: textColor)),
+                    if (count != null) ...[
+                      const SizedBox(width: 4),
+                      Container(
+                        constraints: const BoxConstraints(minWidth: 18),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 4, vertical: 2),
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: selected
+                              ? Colors.white.withValues(alpha: 0.16)
+                              : palette.primary.withValues(
+                                  alpha: isDark ? 0.16 : 0.09,
+                                ),
+                          borderRadius: BorderRadius.circular(999),
                         ),
-                  borderRadius: BorderRadius.circular(999),
-                ),
-                child: Text(
-                  '$count',
-                  style: AppText.monoMd(
-                    context,
-                    color: selected ? palette.onPrimary : palette.primary,
-                    size: 11.5,
-                    weight: FontWeight.w600,
-                  ).copyWith(height: 1.2),
-                ),
-              ),
-            ],
-          ],
-        ),
+                        child: Text(
+                          '$count',
+                          style: AppText.monoMd(
+                            context,
+                            color:
+                                selected ? palette.onPrimary : palette.primary,
+                            size: 11.5,
+                            weight: FontWeight.w600,
+                          ).copyWith(height: 1.2),
+                        ),
+                      ),
+                    ],
+                  ],
+                ))),
       ),
     );
   }

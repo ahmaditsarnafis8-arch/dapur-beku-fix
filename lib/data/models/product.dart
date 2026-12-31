@@ -1,6 +1,11 @@
+import 'dart:math' as math;
+
 enum StockStatus { habis, menipis, aman }
 
 class Product {
+  /// Ambang batas bawah status menipis: stok 1–3 selalu dianggap menipis.
+  static const int minimumLowStockThreshold = 3;
+
   const Product({
     required this.id,
     required this.nama,
@@ -26,9 +31,14 @@ class Product {
   /// Rumus kontrak: stok_siap_jual = available_stock - booked_stock
   int get readyStock => (availableStock - bookedStock).clamp(0, 999999);
 
+  /// Ambang batas menipis efektif: minimal 3, atau batas minimum produk bila
+  /// pengguna mengatur batas yang lebih tinggi.
+  int get lowStockThreshold =>
+      math.max(minimumLowStockThreshold, minStock);
+
   StockStatus get status {
     if (readyStock <= 0) return StockStatus.habis;
-    if (readyStock <= minStock) return StockStatus.menipis;
+    if (readyStock <= lowStockThreshold) return StockStatus.menipis;
     return StockStatus.aman;
   }
 

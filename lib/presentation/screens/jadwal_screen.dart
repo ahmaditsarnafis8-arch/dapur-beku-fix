@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../core/theme/app_palette.dart';
 import '../../core/theme/app_spacing.dart';
@@ -8,6 +9,7 @@ import '../../data/models/order_record.dart';
 import '../../data/models/restock_alert.dart';
 import '../../state/app_controller.dart';
 import '../widgets/app_chrome.dart';
+import '../widgets/centered_dialog.dart';
 import '../widgets/liquid_glass.dart';
 import '../widgets/payment_widgets.dart';
 import '../widgets/tab_entrance.dart';
@@ -333,10 +335,7 @@ class _JadwalScreenState extends State<JadwalScreen> {
                                                   width: 40,
                                                   height: 40,
                                                   decoration: BoxDecoration(
-                                                    color: isOut
-                                                        ? palette.errorContainer
-                                                        : palette
-                                                              .warningContainer,
+                                                    color: palette.surfaceContainer,
                                                     borderRadius:
                                                         BorderRadius.circular(
                                                           AppRadius.md,
@@ -348,11 +347,7 @@ class _JadwalScreenState extends State<JadwalScreen> {
                                                               .remove_shopping_cart_outlined
                                                         : Icons
                                                               .inventory_outlined,
-                                                    color: isOut
-                                                        ? palette
-                                                              .onErrorContainer
-                                                        : palette
-                                                              .onWarningContainer,
+                                                    color: palette.onSurfaceVariant,
                                                   ),
                                                 ),
                                                 const SizedBox(
@@ -744,34 +739,332 @@ class _RestockButton extends StatefulWidget {
 }
 
 class _RestockButtonState extends State<_RestockButton> {
-  bool _busy = false;
   bool _saved = false;
 
-  Future<void> _submit() async {
-    if (_busy) return;
-    final alert = widget.alert;
+  Future<void> _openDialog() async {
+    if (_saved) return;
+    final qty = await showCenteredScaleDialog<int>(
+      context: context,
+      builder: (ctx) => _RestockQuantityDialog(
+        controller: widget.controller,
+        alert: widget.alert,
+      ),
+    );
+    if (qty == null || !mounted) return;
+    setState(() => _saved = true);
     final messenger = ScaffoldMessenger.of(context);
-    setState(() => _busy = true);
-    final error = await widget.controller.applyRestockAlert(alert.id);
-    if (mounted) {
-      setState(() {
-        _saved = error == null;
-        _busy = _saved;
-      });
-    }
-    if (!messenger.mounted) return;
     messenger
       ..removeCurrentSnackBar()
-      ..showSnackBar(SnackBar(
-        duration: Duration(seconds: error == null ? 2 : 4),
-        content: Text(error ?? 'Stok ${alert.productName} ditambah +${alert.recommendedRestockQty}.'),
-      ));
+      ..showSnackBar(
+        SnackBar(
+          duration: const Duration(seconds: 2),
+          content: Text('Stok ${widget.alert.productName} ditambah +$qty.'),
+        ),
+      );
   }
 
   @override
   Widget build(BuildContext context) => FilledButton.icon(
-    onPressed: _busy ? null : _submit,
-    icon: Icon(_saved ? Icons.check : _busy ? Icons.schedule : Icons.add_circle_outline, size: 18),
-    label: Text(_saved ? 'Tersimpan' : _busy ? 'Menyimpan…' : 'Tambah Stok (+${widget.alert.recommendedRestockQty})'),
+    onPressed: _saved ? null : _openDialog,
+    icon: Icon(_saved ? Icons.check : Icons.add_circle_outline, size: 18),
+    label: Text(_saved ? 'Tersimpan' : 'Isi Ulang'),
   );
+}
+
+class _RestockQuantityDialog extends StatefulWidget {
+  const _RestockQuantityDialog({
+    required this.controller,
+    required this.alert,
+  });
+
+  final AppController controller;
+  final RestockAlert alert;
+
+  @override
+  State<_RestockQuantityDialog> createState() => _RestockQuantityDialogState();
+}
+
+class _RestockQuantityDialogState extends State<_RestockQuantityDialog> {
+  late final TextEditingController _qtyCtrl;
+  bool _saving = false;
+  String? _error;
+
+  int get _qty => int.tryParse(_qtyCtrl.text.trim()) ?? 0;
+
+  @override
+  void initState() {
+    super.initState();
+    final initial = widget.alert.recommendedRestockQty.clamp(1, 9999);
+    _qtyCtrl = TextEditingController(text: '$initial');
+    _qtyCtrl.addListener(_onQtyChanged);
+  }
+
+  @override
+  void dispose() {
+    _qtyCtrl.removeListener(_onQtyChanged);
+    _qtyCtrl.dispose();
+    super.dispose();
+  }
+
+  void _onQtyChanged() {
+    if (!mounted) return;
+    setState(() => _error = null);
+  }
+
+  void _step(int delta) {
+    if (_saving) return;
+    final next = (_qty + delta).clamp(1, 9999);
+    final text = '$next';
+    _qtyCtrl.value = TextEditingValue(
+      text: text,
+      selection: TextSelection.collapsed(offset: text.length),
+    );
+  }
+
+  Future<void> _submit() async {
+    final qty = _qty;
+    if (qty <= 0) {
+      setState(() => _error = 'Jumlah isi ulang minimal 1.');
+      return;
+    }
+    if (_saving) return;
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+    final error = await widget.controller.applyRestockAlert(
+      widget.alert.id,
+      qty: qty,
+    );
+    if (!mounted) return;
+    if (error != null) {
+      setState(() {
+        _saving = false;
+        _error = error;
+      });
+      return;
+    }
+    Navigator.pop(context, qty);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.palette;
+    final alert = widget.alert;
+    final validQty = _qty > 0;
+
+    return PopScope(
+      canPop: !_saving,
+      child: Dialog(
+        backgroundColor: palette.surfaceLowest,
+        surfaceTintColor: Colors.transparent,
+        insetPadding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.lg,
+          vertical: AppSpacing.xl,
+        ),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadius.xl),
+          side: BorderSide(color: palette.outlineVariant),
+        ),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 360),
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(AppSpacing.xl),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    Container(
+                      width: 44,
+                      height: 44,
+                      decoration: BoxDecoration(
+                        color: palette.surfaceContainer,
+                        shape: BoxShape.circle,
+                      ),
+                      child: Icon(
+                        Icons.inventory_2_outlined,
+                        color: palette.onSurfaceVariant,
+                        size: 22,
+                      ),
+                    ),
+                    const SizedBox(width: AppSpacing.md),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Isi Ulang Stok',
+                            style: AppText.headlineMd(context),
+                          ),
+                          Text(
+                            alert.productName,
+                            style: AppText.titleMd(
+                              context,
+                              color: palette.onSurfaceVariant,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: AppSpacing.lg),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.md,
+                    vertical: AppSpacing.sm,
+                  ),
+                  decoration: BoxDecoration(
+                    color: palette.surfaceLow,
+                    borderRadius: BorderRadius.circular(AppRadius.md),
+                    border: Border.all(color: palette.outlineVariant),
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Padding(
+                          padding: const EdgeInsets.only(right: AppSpacing.md),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Stok saat ini',
+                                style: AppText.labelMd(context),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                '${alert.currentAvailable}',
+                                style: AppText.monoMd(
+                                  context,
+                                  color: palette.onSurface,
+                                  weight: FontWeight.w700,
+                                  size: 18,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      Container(
+                        width: 1,
+                        height: 38,
+                        color: palette.outlineVariant,
+                      ),
+                      Expanded(
+                        child: Padding(
+                          padding: const EdgeInsets.only(left: AppSpacing.md),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Rekomendasi',
+                                style: AppText.labelMd(context),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                '+${alert.recommendedRestockQty}',
+                                style: AppText.monoMd(
+                                  context,
+                                  color: palette.primary,
+                                  weight: FontWeight.w700,
+                                  size: 18,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.lg),
+                Text('Jumlah isi ulang', style: AppText.labelLg(context)),
+                const SizedBox(height: AppSpacing.sm),
+                Row(
+                  children: [
+                    IconButton.filledTonal(
+                      tooltip: 'Kurangi',
+                      onPressed: _saving || _qty <= 1 ? null : () => _step(-1),
+                      icon: const Icon(Icons.remove, size: 18),
+                    ),
+                    const SizedBox(width: AppSpacing.sm),
+                    Expanded(
+                      child: TextField(
+                        controller: _qtyCtrl,
+                        enabled: !_saving,
+                        keyboardType: TextInputType.number,
+                        textAlign: TextAlign.center,
+                        inputFormatters: [
+                          FilteringTextInputFormatter.digitsOnly,
+                        ],
+                        style: AppText.monoMd(
+                          context,
+                          color: palette.onSurface,
+                          weight: FontWeight.w700,
+                          size: 18,
+                        ),
+                        decoration: const InputDecoration(
+                          hintText: '1',
+                          contentPadding: EdgeInsets.symmetric(
+                            horizontal: AppSpacing.sm,
+                            vertical: AppSpacing.md,
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: AppSpacing.sm),
+                    IconButton.filledTonal(
+                      tooltip: 'Tambah',
+                      onPressed: _saving ? null : () => _step(1),
+                      icon: const Icon(Icons.add, size: 18),
+                    ),
+                  ],
+                ),
+                if (_error != null) ...[
+                  const SizedBox(height: AppSpacing.sm),
+                  Text(
+                    _error!,
+                    style: AppText.labelMd(context, color: palette.error),
+                  ),
+                ],
+                const SizedBox(height: AppSpacing.lg),
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton(
+                        onPressed: _saving
+                            ? null
+                            : () => Navigator.pop(context),
+                        child: const Text('Batal'),
+                      ),
+                    ),
+                    const SizedBox(width: AppSpacing.sm),
+                    Expanded(
+                      child: FilledButton(
+                        onPressed: _saving || !validQty ? null : _submit,
+                        child: _saving
+                            ? SizedBox(
+                                width: 18,
+                                height: 18,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: palette.onPrimary,
+                                ),
+                              )
+                            : const Text('Isi Ulang'),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }

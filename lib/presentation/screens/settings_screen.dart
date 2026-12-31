@@ -56,9 +56,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   void _onPersonaChanged() {
     if (!mounted) return;
-    setState(() {
-      if (_personaError != null) _personaError = null;
-    });
+    if (_personaError != null) setState(() => _personaError = null);
   }
 
   @override
@@ -219,27 +217,21 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 // Bot WhatsApp Penjual (Pairing Code Real-Time)
                 StaggerItem(
                   index: 2,
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text(
-                        'Bot WhatsApp Penjual',
-                        style: AppText.titleMd(context),
-                      ),
-                      StatusPill(
-                        label: s.isWaConnected
-                            ? 'Terhubung'
-                            : (s.isWaPairing ? 'Menunggu' : 'Terputus'),
-                        icon: s.isWaConnected
-                            ? Icons.check_circle_outline
-                            : Icons.link_off,
-                        tone: s.isWaConnected
-                            ? BadgeTone.success
-                            : (s.isWaPairing
-                                ? BadgeTone.warning
-                                : BadgeTone.error),
-                      ),
-                    ],
+                  child: _SettingsSectionHeader(
+                    title: 'Bot WhatsApp Penjual',
+                    trailing: StatusPill(
+                      label: s.isWaConnected
+                          ? 'Terhubung'
+                          : (s.isWaPairing ? 'Menunggu' : 'Terputus'),
+                      icon: s.isWaConnected
+                          ? Icons.check_circle_outline
+                          : Icons.link_off,
+                      tone: s.isWaConnected
+                          ? BadgeTone.success
+                          : (s.isWaPairing
+                              ? BadgeTone.warning
+                              : BadgeTone.error),
+                    ),
                   ),
                 ),
                 const SizedBox(height: AppSpacing.md),
@@ -469,9 +461,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 // Preferensi Asisten AI
                 StaggerItem(
                   index: 4,
-                  child: Text(
-                    'Preferensi Asisten AI',
-                    style: AppText.titleMd(context),
+                  child: const _SettingsSectionHeader(
+                    title: 'Preferensi Asisten AI',
                   ),
                 ),
                 const SizedBox(height: AppSpacing.md),
@@ -486,16 +477,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         style: AppText.bodyMd(context),
                       ),
                       const SizedBox(height: AppSpacing.sm),
-                      TextField(
-                        controller: _personaCtrl,
-                        maxLines: 3,
-                        decoration: InputDecoration(
-                          hintText:
-                              'Contoh: Ramah, santai, panggil Kak/Bunda, pakai sedikit emoji, jawab singkat.',
-                          errorText: _personaError,
-                          errorMaxLines: 2,
-                        ),
-                      ),
+                      _PersonaField(
+                          controller: _personaCtrl, error: _personaError),
                       const SizedBox(height: AppSpacing.md),
                       Wrap(
                         alignment: WrapAlignment.spaceBetween,
@@ -612,7 +595,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       ),
                       const SizedBox(height: AppSpacing.md),
                       const Divider(),
-                      const SizedBox(height: AppSpacing.xs),
                       _GlassSwitchRow(
                         title: 'Peringatan Stok',
                         subtitle: 'Saran stok habis & berlebih di Asisten AI',
@@ -643,20 +625,22 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 const SizedBox(height: AppSpacing.section),
 
                 // Pembayaran untuk Pembeli
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(
-                      'Pembayaran untuk Pembeli',
-                      style: AppText.titleMd(context),
+                _SettingsSectionHeader(
+                  title: 'Pembayaran untuk Pembeli',
+                  trailing: TextButton(
+                    style: TextButton.styleFrom(
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      minimumSize: const Size(0, 36),
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                      textStyle: AppText.labelLg(
+                        context,
+                      ).copyWith(fontSize: 13),
                     ),
-                    TextButton(
-                      onPressed: () => _openEditPaymentSheet(context),
-                      child: const Text('Atur Rekening'),
-                    ),
-                  ],
+                    onPressed: () => _openEditPaymentSheet(context),
+                    child: const Text('Atur Rekening'),
+                  ),
                 ),
-                const SizedBox(height: AppSpacing.sm),
+                const SizedBox(height: AppSpacing.md),
                 SurfaceCard(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -752,17 +736,19 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
                 const SizedBox(height: AppSpacing.md),
                 SurfaceCard(
+                  padding: const EdgeInsets.all(AppSpacing.md),
                   child: Row(
                     children: [
-                      Icon(Icons.qr_code_2, color: palette.primary),
-                      const SizedBox(width: AppSpacing.md),
+                      Icon(Icons.qr_code_2, size: 20, color: palette.primary),
+                      const SizedBox(width: AppSpacing.sm),
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
                               'QRIS Dinamis & Mutasi ShopeePay',
-                              style: AppText.titleMd(context),
+                              style: AppText.titleMd(context)
+                                  .copyWith(fontSize: 15),
                             ),
                             Text(
                               s.hasQris
@@ -770,12 +756,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                       ? 'QRIS Aktif • Cek Mutasi ShopeePay Aktif'
                                       : 'QRIS Dinamis Aktif (cek via bukti foto)')
                                   : 'Belum diatur. Transfer manual tetap aktif',
-                              style: AppText.bodyMd(context),
+                              style: AppText.bodyMd(context)
+                                  .copyWith(fontSize: 13),
                             ),
                           ],
                         ),
                       ),
+                      const SizedBox(width: AppSpacing.sm),
                       TextButton(
+                        style: TextButton.styleFrom(
+                          textStyle:
+                              AppText.labelLg(context).copyWith(fontSize: 13),
+                        ),
                         onPressed: () => _openEditQrisSheet(context),
                         child: const Text('Atur QRIS'),
                       ),
@@ -785,44 +777,44 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 const SizedBox(height: AppSpacing.section),
 
                 // Riwayat Penjualan Bulanan
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Expanded(
-                      child: Text(
-                        'Riwayat Penjualan Bulanan',
-                        style: AppText.titleMd(context),
-                      ),
-                    ),
-                    Builder(
-                      builder: (btnCtx) {
-                        final isExportingAll = _exportingReportKey == '__all__';
-                        return TextButton(
-                          onPressed:
-                              (buckets.isEmpty || _exportingReportKey != null)
-                                  ? null
-                                  : () => _exportSalesReport(btnCtx),
-                          child: isExportingAll
-                              ? Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    SizedBox(
-                                      width: 14,
-                                      height: 14,
-                                      child: CircularProgressIndicator(
-                                        strokeWidth: 2,
-                                        color: palette.primary,
-                                      ),
+                _SettingsSectionHeader(
+                  title: 'Riwayat Penjualan Bulanan',
+                  trailing: Builder(
+                    builder: (btnCtx) {
+                      final isExportingAll = _exportingReportKey == '__all__';
+                      return TextButton(
+                        style: TextButton.styleFrom(
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          minimumSize: const Size(0, 36),
+                          padding: const EdgeInsets.symmetric(horizontal: 8),
+                          textStyle: AppText.labelLg(
+                            context,
+                          ).copyWith(fontSize: 13),
+                        ),
+                        onPressed:
+                            (buckets.isEmpty || _exportingReportKey != null)
+                                ? null
+                                : () => _exportSalesReport(btnCtx),
+                        child: isExportingAll
+                            ? Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  SizedBox(
+                                    width: 14,
+                                    height: 14,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                      color: palette.primary,
                                     ),
-                                    const SizedBox(width: AppSpacing.xs),
-                                    const Text('Menyiapkan...'),
-                                  ],
-                                )
-                              : const Text('Unduh Semua'),
-                        );
-                      },
-                    ),
-                  ],
+                                  ),
+                                  const SizedBox(width: AppSpacing.xs),
+                                  const Text('Menyiapkan...'),
+                                ],
+                              )
+                            : const Text('Unduh Semua'),
+                      );
+                    },
+                  ),
                 ),
                 const SizedBox(height: AppSpacing.md),
                 if (buckets.isEmpty)
@@ -882,7 +874,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 const SizedBox(height: AppSpacing.section),
 
                 // Akun & Keamanan
-                Text('Akun & Keamanan', style: AppText.titleMd(context)),
+                const _SettingsSectionHeader(title: 'Akun & Keamanan'),
                 const SizedBox(height: AppSpacing.md),
                 SurfaceCard(
                   padding: EdgeInsets.zero,
@@ -892,7 +884,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         leading: const Icon(Icons.lock_outline),
                         title: Text(
                           'Ubah Kata Sandi',
-                          style: AppText.labelLg(context),
+                          style: AppText.titleMd(context),
                         ),
                         trailing: const Icon(Icons.chevron_right),
                         onTap: () => _openChangePasswordDialog(context),
@@ -905,7 +897,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         ),
                         title: Text(
                           'Hapus Akun',
-                          style: AppText.labelLg(
+                          style: AppText.titleMd(
                             context,
                             color: palette.error,
                           ),
@@ -920,7 +912,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         leading: Icon(Icons.logout, color: palette.error),
                         title: Text(
                           'Keluar',
-                          style: AppText.labelLg(
+                          style: AppText.titleMd(
                             context,
                             color: palette.error,
                           ),
@@ -1593,4 +1585,120 @@ class _RingProgressPainter extends CustomPainter {
       oldDelegate.value != value ||
       oldDelegate.color != color ||
       oldDelegate.trackColor != trackColor;
+}
+
+class _SettingsSectionHeader extends StatelessWidget {
+  const _SettingsSectionHeader({required this.title, this.trailing});
+
+  final String title;
+  final Widget? trailing;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: 40,
+      child: Row(
+        children: [
+          Expanded(
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: Text(title, style: AppText.titleMd(context)),
+            ),
+          ),
+          if (trailing != null) ...[
+            const SizedBox(width: AppSpacing.md),
+            trailing!,
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _PersonaField extends StatefulWidget {
+  const _PersonaField({required this.controller, required this.error});
+
+  final TextEditingController controller;
+  final String? error;
+
+  @override
+  State<_PersonaField> createState() => _PersonaFieldState();
+}
+
+class _PersonaFieldState extends State<_PersonaField> {
+  final _focus = FocusNode();
+
+  @override
+  void dispose() {
+    _focus.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.palette;
+    final style = AppText.bodyLg(context);
+    final reduce = MediaQuery.disableAnimationsOf(context);
+    return ListenableBuilder(
+      listenable: _focus,
+      builder: (context, _) {
+        final open = _focus.hasFocus;
+        final border = widget.error != null
+            ? palette.error
+            : open
+                ? palette.primary
+                : palette.outlineVariant;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            AnimatedContainer(
+              duration:
+                  reduce ? Duration.zero : const Duration(milliseconds: 180),
+              decoration: BoxDecoration(
+                color: palette.surfaceLowest,
+                borderRadius: BorderRadius.circular(24),
+                border: Border.all(color: border),
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: AnimatedSize(
+                alignment: Alignment.topCenter,
+                duration:
+                    reduce ? Duration.zero : const Duration(milliseconds: 460),
+                curve: const Cubic(0.28, 0.82, 0.34, 1.38),
+                child: TextField(
+                  controller: widget.controller,
+                  focusNode: _focus,
+                  onTapOutside: (_) => _focus.unfocus(),
+                  style: style,
+                  textAlignVertical: TextAlignVertical.top,
+                  minLines: open ? 2 : 1,
+                  maxLines: null,
+                  decoration: InputDecoration(
+                    filled: false,
+                    isDense: true,
+                    contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 16, vertical: 11),
+                    hintText: open
+                        ? 'Contoh: Ramah, santai, panggil Kak/Bunda, pakai sedikit emoji, jawab singkat.'
+                        : 'Tulis gaya bahasa bot…',
+                    enabledBorder: InputBorder.none,
+                    focusedBorder: InputBorder.none,
+                  ),
+                ),
+              ),
+            ),
+            if (widget.error != null)
+              Padding(
+                padding: const EdgeInsets.only(top: AppSpacing.xs),
+                child: Semantics(
+                  liveRegion: true,
+                  child: Text(widget.error!,
+                      style: AppText.labelMd(context, color: palette.error)),
+                ),
+              ),
+          ],
+        );
+      },
+    );
+  }
 }

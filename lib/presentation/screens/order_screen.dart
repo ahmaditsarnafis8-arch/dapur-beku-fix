@@ -134,11 +134,13 @@ class _OrderScreenState extends State<OrderScreen> {
                                   ],
                                 ),
                                 border: Border.all(
-                                  color: palette.primary.withValues(alpha: 0.24),
+                                  color:
+                                      palette.primary.withValues(alpha: 0.24),
                                 ),
                                 boxShadow: [
                                   BoxShadow(
-                                    color: palette.primary.withValues(alpha: 0.14),
+                                    color:
+                                        palette.primary.withValues(alpha: 0.14),
                                     blurRadius: 12,
                                     offset: const Offset(0, 4),
                                   ),
@@ -167,11 +169,8 @@ class _OrderScreenState extends State<OrderScreen> {
 
                 StaggerItem(
                   index: 3,
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    alignment: Alignment.centerLeft,
+                  child: LiquidFilterRow(
                     child: Row(
-                      mainAxisSize: MainAxisSize.min,
                       children: [
                         LiquidChip(
                           label: 'Semua',

@@ -306,8 +306,8 @@ class _AiAssistiveButtonState extends State<AiAssistiveButton>
                         ? 'Habis • ${p.nama}'
                         : 'Menipis • ${p.nama}',
                     subtitle: p.status == StockStatus.habis
-                        ? 'Sisa 0 ${p.satuan} (min. ${p.minStock} ${p.satuan})'
-                        : 'Sisa ${p.readyStock} ${p.satuan} (min. ${p.minStock} ${p.satuan})',
+                        ? 'Sisa 0 ${p.satuan} (min. ${p.lowStockThreshold} ${p.satuan})'
+                        : 'Sisa ${p.readyStock} ${p.satuan} (min. ${p.lowStockThreshold} ${p.satuan})',
                     isCritical: p.status == StockStatus.habis,
                   ),
               ],

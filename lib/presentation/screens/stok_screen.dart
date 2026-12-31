@@ -128,8 +128,7 @@ class _StokScreenState extends State<StokScreen> {
                 const SizedBox(height: AppSpacing.md),
                 StaggerItem(
                   index: 3,
-                  child: SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
+                  child: LiquidFilterRow(
                     child: Row(
                       children: [
                         LiquidChip(
@@ -757,10 +756,41 @@ class _ProductActionDialogState extends State<_ProductActionDialog> {
           icon: const Icon(Icons.delete_outline, size: 18),
           label: const Text('Hapus Menu Permanen'),
         ),
-        const SizedBox(height: AppSpacing.xs),
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('Tutup'),
+        const SizedBox(height: AppSpacing.sm),
+        Row(
+          children: [
+            Expanded(
+              child: Divider(
+                color: palette.outlineVariant.withValues(alpha: 0.75),
+                height: 1,
+              ),
+            ),
+            const SizedBox(width: AppSpacing.md),
+            TextButton(
+              style: TextButton.styleFrom(
+                foregroundColor: palette.primary,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.lg,
+                  vertical: AppSpacing.sm,
+                ),
+                minimumSize: const Size(0, 40),
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                textStyle: AppText.labelLg(
+                  context,
+                  color: palette.primary,
+                ).copyWith(fontWeight: FontWeight.w700),
+              ),
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Tutup'),
+            ),
+            const SizedBox(width: AppSpacing.md),
+            Expanded(
+              child: Divider(
+                color: palette.outlineVariant.withValues(alpha: 0.75),
+                height: 1,
+              ),
+            ),
+          ],
         ),
       ],
     );
@@ -1058,18 +1088,10 @@ class _ProductStockTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
-    final (label, icon, tone) = switch (product.status) {
-      StockStatus.habis => ('Habis', Icons.error_outline, BadgeTone.error),
-      StockStatus.menipis => (
-          'Menipis',
-          Icons.warning_amber_rounded,
-          BadgeTone.warning,
-        ),
-      StockStatus.aman => (
-          'Aman',
-          Icons.check_circle_outline,
-          BadgeTone.success,
-        ),
+    final (label, color) = switch (product.status) {
+      StockStatus.habis => ('Habis', palette.error),
+      StockStatus.menipis => ('Menipis', const Color(0xFFEAB308)),
+      StockStatus.aman => ('Aman', palette.success),
     };
 
     return InkWell(
@@ -1087,17 +1109,9 @@ class _ProductStockTile extends StatelessWidget {
                 children: [
                   Text(product.nama, style: AppText.titleMd(context)),
                   const SizedBox(height: 4),
-                  Wrap(
-                    spacing: AppSpacing.sm,
-                    runSpacing: 4,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: [
-                      Text(
-                        '${formatRupiah(product.harga)}/${product.satuan}',
-                        style: AppText.monoMd(context),
-                      ),
-                      StatusPill(label: label, icon: icon, tone: tone),
-                    ],
+                  Text(
+                    '${formatRupiah(product.harga)}/${product.satuan}',
+                    style: AppText.monoMd(context),
                   ),
                   if (product.bookedStock > 0) ...[
                     const SizedBox(height: 2),
@@ -1110,6 +1124,26 @@ class _ProductStockTile extends StatelessWidget {
               ),
             ),
             const SizedBox(width: AppSpacing.sm),
+            Tooltip(
+              message: label,
+              child: LiquidGlass(
+                blur: 0,
+                borderRadius: BorderRadius.circular(14),
+                padding: const EdgeInsets.all(8),
+                child: Container(
+                  width: 10,
+                  height: 10,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: color,
+                    boxShadow: [
+                      BoxShadow(color: color.withValues(alpha: 0.35), blurRadius: 5),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(width: AppSpacing.md),
             Row(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -1159,32 +1193,41 @@ class _StepperButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
-    return SnowstormPressable(
-      onTap: onTap,
-      variant: filled ? SnowstormVariant.tonal : SnowstormVariant.outlined,
-      borderRadius: const BorderRadius.all(Radius.circular(999)),
-      baseFill: filled
-          ? [
-              palette.secondaryContainer,
-              palette.secondaryContainer.withValues(alpha: 0.72),
-            ]
-          : [
-              palette.surfaceLow.withValues(alpha: 0.88),
-              palette.surfaceLow.withValues(alpha: 0.62),
-            ],
-      baseBorder: filled
-          ? palette.outlineVariant.withValues(alpha: 0.35)
-          : palette.outlineVariant.withValues(alpha: 0.8),
-      child: SizedBox(
-        width: 36,
-        height: 36,
-        child: Icon(
-          icon,
-          size: 18,
-          color: filled ? palette.onSecondaryContainer : palette.onSurface,
-        ),
-      ),
-    );
+    return GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        excludeFromSemantics: true,
+        onTap: onTap,
+        child: SizedBox.square(
+            dimension: 36,
+            child: Center(
+                child: SnowstormPressable(
+              onTap: onTap,
+              variant:
+                  filled ? SnowstormVariant.tonal : SnowstormVariant.outlined,
+              borderRadius: const BorderRadius.all(Radius.circular(999)),
+              baseFill: filled
+                  ? [
+                      palette.secondaryContainer,
+                      palette.secondaryContainer.withValues(alpha: 0.72),
+                    ]
+                  : [
+                      palette.surfaceLow.withValues(alpha: 0.88),
+                      palette.surfaceLow.withValues(alpha: 0.62),
+                    ],
+              baseBorder: filled
+                  ? palette.outlineVariant.withValues(alpha: 0.35)
+                  : palette.outlineVariant.withValues(alpha: 0.8),
+              child: SizedBox(
+                width: 32,
+                height: 32,
+                child: Icon(
+                  icon,
+                  size: 16,
+                  color:
+                      filled ? palette.onSecondaryContainer : palette.onSurface,
+                ),
+              ),
+            ))));
   }
 }
 
