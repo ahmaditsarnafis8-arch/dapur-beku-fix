@@ -27,7 +27,9 @@ class FrostLogoButton extends StatelessWidget {
       button: true,
       label: AppInfo.semanticsLabel,
       child: Material(
-        color: borderColor == null ? Colors.transparent : context.palette.headerControlBg,
+        color: borderColor == null
+            ? Colors.transparent
+            : context.palette.headerControlBg,
         shape: CircleBorder(
           side: borderColor != null
               ? BorderSide(color: borderColor!)
@@ -56,17 +58,66 @@ class FrostLogoButton extends StatelessWidget {
 }
 
 Future<void> showAboutDapurBekuSheet(BuildContext context) {
-  final maxHeight = MediaQuery.sizeOf(context).height * 0.92;
+  final media = MediaQuery.of(context);
+  final maxHeight = media.size.height * 0.92;
+  final reduceMotion = media.disableAnimations;
+  // Tinggi awal: pas untuk drag handle, judul, dan kartu hero saja.
+  final peekHeight = kMinInteractiveDimension +
+      26 +
+      AppSpacing.md +
+      228 +
+      media.padding.bottom +
+      AppSpacing.sm;
+  final initialSize = (peekHeight / maxHeight).clamp(0.3, 0.68).toDouble();
+  final minimumSize = (initialSize * 0.55).clamp(0.2, 0.5).toDouble();
+  final sheetController = DraggableScrollableController();
   return showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
+    enableDrag: false,
+    showDragHandle: false,
     constraints: BoxConstraints(maxWidth: 640, maxHeight: maxHeight),
-    builder: (ctx) => const _AboutDapurBekuSheet(),
+    sheetAnimationStyle: reduceMotion
+        ? null
+        : const AnimationStyle(
+            duration: Duration(milliseconds: 360),
+            reverseDuration: Duration(milliseconds: 220),
+            curve: Curves.easeOutCubic,
+            reverseCurve: Curves.easeInCubic,
+          ),
+    builder: (ctx) {
+      return DraggableScrollableSheet(
+        controller: sheetController,
+        expand: false,
+        initialChildSize: initialSize,
+        minChildSize: minimumSize,
+        maxChildSize: 1.0,
+        snap: true,
+        snapSizes: [initialSize],
+        snapAnimationDuration: const Duration(milliseconds: 260),
+        builder: (context, scrollController) => _AboutDapurBekuSheet(
+          scrollController: scrollController,
+          sheetController: sheetController,
+          initialSize: initialSize,
+          maxHeight: maxHeight,
+        ),
+      );
+    },
   );
 }
 
 class _AboutDapurBekuSheet extends StatefulWidget {
-  const _AboutDapurBekuSheet();
+  const _AboutDapurBekuSheet({
+    required this.scrollController,
+    required this.sheetController,
+    required this.initialSize,
+    required this.maxHeight,
+  });
+
+  final ScrollController scrollController;
+  final DraggableScrollableController sheetController;
+  final double initialSize;
+  final double maxHeight;
 
   @override
   State<_AboutDapurBekuSheet> createState() => _AboutDapurBekuSheetState();
@@ -86,6 +137,7 @@ class _AboutDapurBekuSheetState extends State<_AboutDapurBekuSheet>
     duration: const Duration(milliseconds: _introDurationMs),
   );
   bool _introStarted = false;
+  double _handleDragDistance = 0;
 
   late final Animation<double> _heroProgress = CurvedAnimation(
     parent: _introController,
@@ -119,6 +171,7 @@ class _AboutDapurBekuSheetState extends State<_AboutDapurBekuSheet>
   @override
   void dispose() {
     _introController.dispose();
+    widget.sheetController.dispose();
     super.dispose();
   }
 
@@ -140,6 +193,31 @@ class _AboutDapurBekuSheetState extends State<_AboutDapurBekuSheet>
     );
   }
 
+  void _onHandleDragUpdate(DragUpdateDetails details) {
+    _handleDragDistance += details.delta.dy;
+    final nextSize =
+        (widget.sheetController.size - details.delta.dy / widget.maxHeight)
+            .clamp(widget.initialSize, 1.0)
+            .toDouble();
+    widget.sheetController.jumpTo(nextSize);
+  }
+
+  void _onHandleDragEnd(DragEndDetails details) {
+    final velocity = details.primaryVelocity ?? 0;
+    final opening =
+        velocity.abs() > 250 ? velocity < 0 : _handleDragDistance < 0;
+    final target = opening ? 1.0 : widget.initialSize;
+    if (MediaQuery.disableAnimationsOf(context)) {
+      widget.sheetController.jumpTo(target);
+      return;
+    }
+    widget.sheetController.animateTo(
+      target,
+      duration: const Duration(milliseconds: 300),
+      curve: Curves.easeOutCubic,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
@@ -147,68 +225,107 @@ class _AboutDapurBekuSheetState extends State<_AboutDapurBekuSheet>
     final bottomPad = MediaQuery.paddingOf(context).bottom + AppSpacing.xl;
     final textScale = MediaQuery.textScalerOf(context).scale(14) / 14;
 
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final singleColumn = constraints.maxWidth < 340 || textScale > 1.3;
-
-        return SingleChildScrollView(
-          padding: EdgeInsets.fromLTRB(
-            AppSpacing.pageMargin,
-            0,
-            AppSpacing.pageMargin,
-            bottomPad,
-          ),
-          child: FutureBuilder<PackageInfo>(
-            future: _packageInfoFuture,
-            builder: (context, snapshot) {
-              final info = snapshot.data;
-              final versionText = info != null
-                  ? (info.buildNumber.isNotEmpty
-                        ? 'Versi ${info.version} · Build ${info.buildNumber}'
-                        : 'Versi ${info.version}')
-                  : (snapshot.hasError
-                        ? AppInfo.versionUnavailable
-                        : AppInfo.versionLoading);
-
-              return Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Text(AppInfo.sheetTitle, style: AppText.headlineMd(context)),
-                  const SizedBox(height: AppSpacing.md),
-                  _EntranceSlideFade(
-                    progress: _heroProgress,
-                    offsetY: 12,
-                    disableAnimations: disableAnimations,
-                    child: _AboutHeroCard(versionText: versionText),
-                  ),
-                  const SizedBox(height: AppSpacing.lg),
-                  for (
-                    var i = 0;
-                    i < AppInfo.descriptionParagraphs.length;
-                    i++
-                  ) ...[
-                    if (i > 0) const SizedBox(height: AppSpacing.sm),
-                    Text(
-                      AppInfo.descriptionParagraphs[i],
-                      style: AppText.bodyMd(context),
+    return Column(
+      children: [
+        SizedBox(
+          height: kMinInteractiveDimension,
+          child: Semantics(
+            label: 'Tarik untuk membuka informasi lengkap',
+            child: MouseRegion(
+              cursor: SystemMouseCursors.resizeUpDown,
+              child: GestureDetector(
+                key: const Key('about_sheet_drag_handle'),
+                behavior: HitTestBehavior.opaque,
+                onVerticalDragStart: (_) => _handleDragDistance = 0,
+                onVerticalDragUpdate: _onHandleDragUpdate,
+                onVerticalDragEnd: _onHandleDragEnd,
+                child: Center(
+                  child: Container(
+                    width: 32,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: palette.outline,
+                      borderRadius: BorderRadius.circular(2),
                     ),
-                  ],
-                  const SizedBox(height: AppSpacing.lg),
-                  Text(AppInfo.featuresTitle, style: AppText.titleMd(context)),
-                  const SizedBox(height: AppSpacing.md),
-                  _buildFeaturesGrid(
-                    context,
-                    palette: palette,
-                    singleColumn: singleColumn,
-                    disableAnimations: disableAnimations,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+        Expanded(
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final singleColumn =
+                  constraints.maxWidth < 340 || textScale > 1.3;
+
+              return ListView(
+                controller: widget.scrollController,
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: EdgeInsets.fromLTRB(
+                  AppSpacing.pageMargin,
+                  0,
+                  AppSpacing.pageMargin,
+                  bottomPad,
+                ),
+                children: [
+                  FutureBuilder<PackageInfo>(
+                    future: _packageInfoFuture,
+                    builder: (context, snapshot) {
+                      final info = snapshot.data;
+                      final versionText = info != null
+                          ? 'Versi ${info.version}'
+                          : (snapshot.hasError
+                              ? AppInfo.versionUnavailable
+                              : AppInfo.versionLoading);
+
+                      return Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Text(
+                            AppInfo.sheetTitle,
+                            style: AppText.headlineMd(context),
+                          ),
+                          const SizedBox(height: AppSpacing.md),
+                          _EntranceSlideFade(
+                            progress: _heroProgress,
+                            offsetY: 12,
+                            disableAnimations: disableAnimations,
+                            child: _AboutHeroCard(versionText: versionText),
+                          ),
+                          const SizedBox(height: AppSpacing.lg),
+                          for (var i = 0;
+                              i < AppInfo.descriptionParagraphs.length;
+                              i++) ...[
+                            if (i > 0) const SizedBox(height: AppSpacing.sm),
+                            Text(
+                              AppInfo.descriptionParagraphs[i],
+                              style: AppText.bodyMd(context),
+                            ),
+                          ],
+                          const SizedBox(height: AppSpacing.lg),
+                          Text(
+                            AppInfo.featuresTitle,
+                            style: AppText.titleMd(context),
+                          ),
+                          const SizedBox(height: AppSpacing.md),
+                          _buildFeaturesGrid(
+                            context,
+                            palette: palette,
+                            singleColumn: singleColumn,
+                            disableAnimations: disableAnimations,
+                          ),
+                        ],
+                      );
+                    },
                   ),
                 ],
               );
             },
           ),
-        );
-      },
+        ),
+      ],
     );
   }
 

@@ -149,7 +149,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
       child: ListView(
         padding: tabInsets(context),
         children: [
-          StaggerItem(index: 0, child: FrostHeader(storeName: s.storeName)),
           Padding(
             padding: const EdgeInsets.fromLTRB(
               AppSpacing.pageMargin,

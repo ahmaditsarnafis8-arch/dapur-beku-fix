@@ -39,20 +39,22 @@ class FrostHeader extends StatefulWidget {
 
 class _FrostHeaderState extends State<FrostHeader> {
   Timer? _clockTimer;
-  DateTime _now = DateTime.now();
+  late final ValueNotifier<DateTime> _now;
 
   @override
   void initState() {
     super.initState();
+    _now = ValueNotifier(DateTime.now());
     _clockTimer = Timer.periodic(const Duration(seconds: 1), (_) {
       if (!mounted) return;
-      setState(() => _now = DateTime.now());
+      _now.value = DateTime.now();
     });
   }
 
   @override
   void dispose() {
     _clockTimer?.cancel();
+    _now.dispose();
     super.dispose();
   }
 
@@ -66,12 +68,6 @@ class _FrostHeaderState extends State<FrostHeader> {
     final unreadCount = notifController?.unreadCount ?? 0;
     final badgeText = notifController?.unreadBadgeLabel ?? '';
     final storeLabel = storeLabelFor(widget.storeName);
-    final dateLabel = formatHeaderDate(_now);
-    final timeLabel = formatRealtimeClock(_now);
-    final headerSemantics = headerSemanticsLabel(
-      storeLabel: storeLabel,
-      dateLabel: '$dateLabel, $timeLabel',
-    );
     final dateStyle = GoogleFonts.outfit(
       fontSize: 13,
       height: 1.2,
@@ -120,24 +116,34 @@ class _FrostHeaderState extends State<FrostHeader> {
                 ),
                 const SizedBox(width: AppSpacing.sm + 4),
                 Expanded(
-                  child: Semantics(
-                    container: true,
-                    label: headerSemantics,
-                    child: ExcludeSemantics(
-                      child: Text(
-                        AppInfo.appName,
-                        style: AppText.headlineMd(
-                          context,
-                          color: palette.headerOn,
-                        ).copyWith(
-                          fontSize: 21,
-                          height: 1.15,
-                          letterSpacing: -0.2,
+                  child: ValueListenableBuilder<DateTime>(
+                    valueListenable: _now,
+                    builder: (context, now, _) {
+                      final dateLabel = formatHeaderDate(now);
+                      final timeLabel = formatRealtimeClock(now);
+                      return Semantics(
+                        container: true,
+                        label: headerSemanticsLabel(
+                          storeLabel: storeLabel,
+                          dateLabel: '$dateLabel, $timeLabel',
                         ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
+                        child: ExcludeSemantics(
+                          child: Text(
+                            AppInfo.appName,
+                            style: AppText.headlineMd(
+                              context,
+                              color: palette.headerOn,
+                            ).copyWith(
+                              fontSize: 21,
+                              height: 1.15,
+                              letterSpacing: -0.2,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      );
+                    },
                   ),
                 ),
                 const SizedBox(width: AppSpacing.sm),
@@ -252,32 +258,88 @@ class _FrostHeaderState extends State<FrostHeader> {
                         : const SizedBox.shrink(),
                   ),
                   const SizedBox(width: AppSpacing.sm),
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        dateLabel,
-                        style: dateStyle,
-                        maxLines: 1,
-                        softWrap: false,
-                      ),
-                      const SizedBox(height: 1),
-                      Text(
-                        timeLabel,
-                        style: clockStyle,
-                        maxLines: 1,
-                        softWrap: false,
-                      ),
-                    ],
+                  ValueListenableBuilder<DateTime>(
+                    valueListenable: _now,
+                    builder: (context, now, _) => Column(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          formatHeaderDate(now),
+                          style: dateStyle,
+                          maxLines: 1,
+                          softWrap: false,
+                        ),
+                        const SizedBox(height: 1),
+                        Text(
+                          formatRealtimeClock(now),
+                          style: clockStyle,
+                          maxLines: 1,
+                          softWrap: false,
+                        ),
+                      ],
+                    ),
                   ),
                 ],
               ),
             ),
-            if (widget.bottomChild != null) ...[
-              const SizedBox(height: AppSpacing.md),
-              widget.bottomChild!,
-            ],
+            AnimatedSize(
+              duration: const Duration(milliseconds: 440),
+              curve: Curves.easeInOutCubic,
+              alignment: Alignment.topCenter,
+              clipBehavior: Clip.hardEdge,
+              child: AnimatedSwitcher(
+                duration: const Duration(milliseconds: 400),
+                reverseDuration: const Duration(milliseconds: 340),
+                switchInCurve: Curves.easeOutCubic,
+                switchOutCurve: Curves.easeInCubic,
+                layoutBuilder: (currentChild, previousChildren) => Stack(
+                  alignment: Alignment.topCenter,
+                  clipBehavior: Clip.none,
+                  children: [
+                    for (final child in previousChildren)
+                      Positioned(
+                        top: 0,
+                        left: 0,
+                        right: 0,
+                        child: child,
+                      ),
+                    if (currentChild != null) currentChild,
+                  ],
+                ),
+                transitionBuilder: (child, animation) {
+                  if (child.key != const ValueKey('home-summary')) return child;
+                  return FadeTransition(
+                    opacity: animation,
+                    child: SlideTransition(
+                      position: Tween<Offset>(
+                        begin: const Offset(0, -0.12),
+                        end: Offset.zero,
+                      ).animate(animation),
+                      child: ScaleTransition(
+                        scale: Tween<double>(begin: 0.985, end: 1).animate(
+                          animation,
+                        ),
+                        child: child,
+                      ),
+                    ),
+                  );
+                },
+                child: widget.bottomChild == null
+                    ? const SizedBox.shrink(
+                        key: ValueKey('compact-header'),
+                      )
+                    : KeyedSubtree(
+                        key: const ValueKey('home-summary'),
+                        child: RepaintBoundary(
+                          child: Padding(
+                            padding: const EdgeInsets.only(top: AppSpacing.md),
+                            child: widget.bottomChild!,
+                          ),
+                        ),
+                      ),
+              ),
+            ),
           ],
         ),
       ),

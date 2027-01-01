@@ -3,7 +3,11 @@ name: Build Android APK
 on:
   push:
     branches: [main]
+    tags: ['v*']
   workflow_dispatch:
+
+permissions:
+  contents: write
 
 jobs:
   build-apk:
@@ -45,6 +49,7 @@ jobs:
             sed -i 's|compileOptions {|compileOptions {\n        isCoreLibraryDesugaringEnabled = true|' "$GRADLE"
             printf '\ndependencies {\n    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.0.4")\n}\n' >> "$GRADLE"
           fi
+
       - name: Install dependencies
         run: flutter pub get
 
@@ -60,9 +65,35 @@ jobs:
             --dart-define=SUPABASE_URL="${{ secrets.SUPABASE_URL }}" \
             --dart-define=SUPABASE_ANON_KEY="${{ secrets.SUPABASE_ANON_KEY }}"
 
+      - name: Rename APK for release
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          cp build/app/outputs/flutter-apk/app-release.apk "dapur-beku-${GITHUB_REF_NAME}.apk"
+
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: dapur-beku-apk
           path: build/app/outputs/flutter-apk/app-release.apk
           retention-days: 30
+
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          name: Dapur Beku ${{ github.ref_name }}
+          files: dapur-beku-${{ github.ref_name }}.apk
+          generate_release_notes: true
+          body: |
+            ## Dapur Beku Android APK (${{ github.ref_name }})
+
+            Rilis resmi aplikasi Android **Dapur Beku** (Flutter + Supabase Realtime + Bot WA AI).
+
+            ### Cara Instalasi di Android
+            1. Unduh berkas `dapur-beku-${{ github.ref_name }}.apk` pada bagian **Assets** di bawah.
+            2. Buka berkas `.apk` dari notifikasi unduhan atau File Manager.
+            3. Jika diminta izin, aktifkan **Izinkan dari sumber ini (Allow from this source)**.
+            4. Ketuk **Instal** (jika muncul peringatan Play Protect karena signed dengan debug keystore, pilih **Tetap instal**).
+            5. Buka aplikasi dan masuk menggunakan akun demo pada [README](https://github.com/ahmaditsarnafis8-arch/dapur-beku-fix#-demo-credentials) atau buat akun baru melalui tab **Daftar**.
+
+            > **Kebutuhan minimum:** Android 7.0 (API 24)+, koneksi internet aktif, ~100 MB ruang kosong.

@@ -54,10 +54,6 @@ class _OrderScreenState extends State<OrderScreen> {
       child: ListView(
         padding: tabInsets(context),
         children: [
-          StaggerItem(
-            index: 0,
-            child: FrostHeader(storeName: widget.controller.settings.storeName),
-          ),
           Padding(
             padding: const EdgeInsets.fromLTRB(
               AppSpacing.pageMargin,
