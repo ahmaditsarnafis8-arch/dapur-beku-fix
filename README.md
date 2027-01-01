@@ -224,9 +224,7 @@ Untuk mempermudah proses *smoke test* oleh dewan juri tanpa perlu membuat akun b
 | :--- | :--- | :--- | :--- |
 | Penjual (Demo) | `Dapur Beku Demo` | `akugklaku@gmail.com` | `tsar160408` |
 
-> ⚠️ **Catatan untuk Tim:** Sebelum pengumpulan final, buat akun demo aktif di aplikasi (atau Supabase Auth) dengan data produk & pesanan contoh, lalu ganti `<ISI_EMAIL_DEMO>` dan `<ISI_PASSWORD_DEMO>` di atas dengan kredensial tersebut. Pastikan akun demo tetap aktif minimal hingga **19 Januari 2027** (disarankan hingga **30 Januari 2027**).
->
-> **Alternatif untuk Dewan Juri:** Aplikasi juga mendukung pendaftaran mandiri melalui tab **Daftar** di halaman login (setiap akun baru otomatis memiliki ruang data toko terisolasi sendiri).
+> **untuk Dewan Juri:** Aplikasi juga mendukung pendaftaran mandiri melalui tab **Daftar** di halaman login (setiap akun baru otomatis memiliki ruang data toko terisolasi sendiri).
 
 ---
 
@@ -261,7 +259,7 @@ Proyek ini dilisensikan di bawah **MIT License** — lihat berkas [`LICENSE`](./
 
 ### Tim Pengembang
 - **Ahmad Itsar Nafis Aly** ([@ahmaditsarnafis8-arch](https://github.com/ahmaditsarnafis8-arch))
-- **Dimas** ([@unknownn1412](https://github.com/unknownn1412))
+- **Dimas Rafif Athallah** ([@unknownn1412](https://github.com/unknownn1412))
 
 ### Apresiasi & Pustaka Open-Source
 Terima kasih kepada seluruh pengembang dan komunitas di balik teknologi yang mendukung Dapur Beku:
