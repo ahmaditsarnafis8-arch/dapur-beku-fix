@@ -92,10 +92,6 @@ class _JadwalScreenState extends State<JadwalScreen> {
       child: ListView(
         padding: tabInsets(context),
         children: [
-          StaggerItem(
-            index: 0,
-            child: FrostHeader(storeName: widget.controller.settings.storeName),
-          ),
           Padding(
             padding: const EdgeInsets.fromLTRB(
               AppSpacing.pageMargin,

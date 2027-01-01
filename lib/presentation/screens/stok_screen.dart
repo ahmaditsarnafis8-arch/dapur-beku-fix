@@ -65,10 +65,6 @@ class _StokScreenState extends State<StokScreen> {
       child: ListView(
         padding: tabInsets(context),
         children: [
-          StaggerItem(
-            index: 0,
-            child: FrostHeader(storeName: widget.controller.settings.storeName),
-          ),
           Padding(
             padding: const EdgeInsets.fromLTRB(
               AppSpacing.pageMargin,

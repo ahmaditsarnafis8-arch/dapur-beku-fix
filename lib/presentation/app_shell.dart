@@ -112,6 +112,94 @@ class _AppShellState extends State<AppShell> {
     );
   }
 
+  Widget _buildPageStack() {
+    final pages = [
+      _glassTab(
+        child: TabEntrance(
+          isActive: _index == AppTabs.beranda,
+          slideDirection: _slideDirection,
+          child: _ActiveTabBody(
+            controller: widget.controller,
+            isActive: _index == AppTabs.beranda,
+            builder: () => BerandaScreen(
+              controller: widget.controller,
+              onNavigateTab: _setTab,
+              onNotificationTap: _openNotifications,
+            ),
+          ),
+        ),
+      ),
+      _glassTab(
+        child: TabEntrance(
+          isActive: _index == AppTabs.stok,
+          slideDirection: _slideDirection,
+          child: _ActiveTabBody(
+            controller: widget.controller,
+            isActive: _index == AppTabs.stok,
+            builder: () => StokScreen(
+              controller: widget.controller,
+              onNotificationTap: _openNotifications,
+            ),
+          ),
+        ),
+      ),
+      _glassTab(
+        child: TabEntrance(
+          isActive: _index == AppTabs.settings,
+          slideDirection: _slideDirection,
+          child: _ActiveTabBody(
+            controller: widget.controller,
+            isActive: _index == AppTabs.settings,
+            builder: () => SettingsScreen(
+              controller: widget.controller,
+              themeController: widget.themeController,
+              onNotificationTap: _openNotifications,
+            ),
+          ),
+        ),
+      ),
+      _glassTab(
+        child: TabEntrance(
+          isActive: _index == AppTabs.order,
+          slideDirection: _slideDirection,
+          child: _ActiveTabBody(
+            controller: widget.controller,
+            isActive: _index == AppTabs.order,
+            builder: () => OrderScreen(
+              controller: widget.controller,
+              onNotificationTap: _openNotifications,
+            ),
+          ),
+        ),
+      ),
+      _glassTab(
+        child: TabEntrance(
+          isActive: _index == AppTabs.jadwal,
+          slideDirection: _slideDirection,
+          child: _ActiveTabBody(
+            controller: widget.controller,
+            isActive: _index == AppTabs.jadwal,
+            builder: () => JadwalScreen(
+              controller: widget.controller,
+              onNotificationTap: _openNotifications,
+              openRestockSignal: _openRestockSignal,
+              openKirimSignal: _openJadwalKirimSignal,
+            ),
+          ),
+        ),
+      ),
+    ];
+
+    return IndexedStack(
+      index: _index,
+      sizing: StackFit.expand,
+      children: [
+        for (var i = 0; i < pages.length; i++)
+          TickerMode(enabled: i == _index, child: pages[i]),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
@@ -123,7 +211,8 @@ class _AppShellState extends State<AppShell> {
       value: overlayStyle,
       child: ListenableBuilder(
         listenable: widget.controller,
-        builder: (context, _) {
+        child: _buildPageStack(),
+        builder: (context, pageStack) {
           if (widget.controller.isLoading &&
               widget.controller.products.isEmpty &&
               widget.controller.orders.isEmpty) {
@@ -131,63 +220,6 @@ class _AppShellState extends State<AppShell> {
               body: Center(child: CircularProgressIndicator()),
             );
           }
-
-          final pages = [
-            _glassTab(
-              child: TabEntrance(
-                isActive: _index == AppTabs.beranda,
-                slideDirection: _slideDirection,
-                child: BerandaScreen(
-                  controller: widget.controller,
-                  onNavigateTab: _setTab,
-                  onNotificationTap: _openNotifications,
-                ),
-              ),
-            ),
-            _glassTab(
-              child: TabEntrance(
-                isActive: _index == AppTabs.stok,
-                slideDirection: _slideDirection,
-                child: StokScreen(
-                  controller: widget.controller,
-                  onNotificationTap: _openNotifications,
-                ),
-              ),
-            ),
-            _glassTab(
-              child: TabEntrance(
-                isActive: _index == AppTabs.settings,
-                slideDirection: _slideDirection,
-                child: SettingsScreen(
-                  controller: widget.controller,
-                  themeController: widget.themeController,
-                  onNotificationTap: _openNotifications,
-                ),
-              ),
-            ),
-            _glassTab(
-              child: TabEntrance(
-                isActive: _index == AppTabs.order,
-                slideDirection: _slideDirection,
-                child: OrderScreen(
-                  controller: widget.controller,
-                  onNotificationTap: _openNotifications,
-                ),
-              ),
-            ),
-            _glassTab(
-              child: TabEntrance(
-                isActive: _index == AppTabs.jadwal,
-                slideDirection: _slideDirection,
-                child: JadwalScreen(
-                  controller: widget.controller,
-                  onNotificationTap: _openNotifications,
-                  openRestockSignal: _openRestockSignal,
-                  openKirimSignal: _openJadwalKirimSignal,
-                ),
-              ),
-            ),
-          ];
 
           final showOrb =
               widget.controller.settings.stockAlertEnabled ||
@@ -204,13 +236,20 @@ class _AppShellState extends State<AppShell> {
                   onNavigateTab: _setTab,
                   child: Stack(
                     children: [
-                      IndexedStack(
-                        index: _index,
-                        sizing: StackFit.expand,
-                        children: [
-                          for (var i = 0; i < pages.length; i++)
-                            TickerMode(enabled: i == _index, child: pages[i]),
-                        ],
+                      Positioned.fill(
+                        child: Column(
+                          children: [
+                            FrostHeader(
+                              storeName: widget.controller.settings.storeName,
+                              bottomChild: _index == AppTabs.beranda
+                                  ? BerandaSummaryCard(
+                                      controller: widget.controller,
+                                    )
+                                  : null,
+                            ),
+                            Expanded(child: pageStack!),
+                          ],
+                        ),
                       ),
                       if (showOrb)
                         Positioned.fill(
@@ -242,4 +281,72 @@ class _AppShellState extends State<AppShell> {
       ),
     );
   }
+}
+
+class _ActiveTabBody extends StatefulWidget {
+  const _ActiveTabBody({
+    required this.controller,
+    required this.isActive,
+    required this.builder,
+  });
+
+  final AppController controller;
+  final bool isActive;
+  final Widget Function() builder;
+
+  @override
+  State<_ActiveTabBody> createState() => _ActiveTabBodyState();
+}
+
+class _ActiveTabBodyState extends State<_ActiveTabBody> {
+  late Widget _page;
+
+  @override
+  void initState() {
+    super.initState();
+    _page = widget.builder();
+    if (widget.isActive) widget.controller.addListener(_handleControllerChanged);
+  }
+
+  @override
+  void didUpdateWidget(covariant _ActiveTabBody oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.controller != widget.controller) {
+      if (oldWidget.isActive) {
+        oldWidget.controller.removeListener(_handleControllerChanged);
+      }
+      if (widget.isActive) {
+        widget.controller.addListener(_handleControllerChanged);
+      }
+      _page = widget.builder();
+      return;
+    }
+
+    if (oldWidget.isActive != widget.isActive) {
+      if (widget.isActive) {
+        widget.controller.addListener(_handleControllerChanged);
+        _page = widget.builder();
+      } else {
+        widget.controller.removeListener(_handleControllerChanged);
+      }
+    } else if (widget.isActive && oldWidget.builder != widget.builder) {
+      _page = widget.builder();
+    }
+  }
+
+  void _handleControllerChanged() {
+    if (!mounted || !widget.isActive) return;
+    setState(() => _page = widget.builder());
+  }
+
+  @override
+  void dispose() {
+    if (widget.isActive) {
+      widget.controller.removeListener(_handleControllerChanged);
+    }
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => _page;
 }

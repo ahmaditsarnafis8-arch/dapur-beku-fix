@@ -42,13 +42,6 @@ class BerandaScreen extends StatelessWidget {
       child: ListView(
         padding: tabInsets(context),
         children: [
-          StaggerItem(
-            index: 0,
-            child: FrostHeader(
-              storeName: controller.settings.storeName,
-              bottomChild: _SummaryCard(controller: controller),
-            ),
-          ),
           Padding(
             padding: const EdgeInsets.fromLTRB(
               AppSpacing.pageMargin,
@@ -346,8 +339,8 @@ class BerandaScreen extends StatelessWidget {
   }
 }
 
-class _SummaryCard extends StatelessWidget {
-  const _SummaryCard({required this.controller});
+class BerandaSummaryCard extends StatelessWidget {
+  const BerandaSummaryCard({super.key, required this.controller});
 
   final AppController controller;
 
