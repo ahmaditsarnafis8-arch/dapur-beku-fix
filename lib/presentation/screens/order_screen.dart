@@ -368,53 +368,153 @@ class _OrderCard extends StatelessWidget {
           ),
           if (status != 'Selesai') ...[
             const SizedBox(height: AppSpacing.md),
-            Row(
-              children: [
-                if (status == 'Dikemas')
-                  Expanded(child: _buildDikemasAction(context))
-                else if (status == 'Siap Kirim')
-                  Expanded(
-                    child: FilledButton.icon(
-                      onPressed: () async {
-                        final err = await controller.advanceOrderStatus(
-                          order.id,
-                          'Selesai',
-                        );
-                        if (!context.mounted) return;
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(
-                            content: Text(
-                              err ?? 'Pesanan ${order.orderCode} selesai.',
+            Builder(
+              builder: (context) {
+                final hasProof =
+                    displayApproval?.proofImageUrl != null &&
+                    displayApproval!.proofImageUrl!.isNotEmpty;
+                final primaryAction = status == 'Dikemas'
+                    ? _buildDikemasAction(context)
+                    : FilledButton.icon(
+                        onPressed: () async {
+                          final err = await controller.advanceOrderStatus(
+                            order.id,
+                            'Selesai',
+                          );
+                          if (!context.mounted) return;
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text(
+                                err ?? 'Pesanan ${order.orderCode} selesai.',
+                              ),
+                            ),
+                          );
+                        },
+                        icon: const Icon(Icons.done_all, size: 18),
+                        label: Text(
+                          order.isCash
+                              ? 'Tandai Selesai (uang diterima)'
+                              : 'Tandai Selesai',
+                        ),
+                      );
+                final rejectButton = OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: palette.error,
+                    side: BorderSide(
+                      color: palette.error.withValues(alpha: 0.45),
+                    ),
+                  ),
+                  onPressed: () =>
+                      _showRejectDialog(context, displayApproval),
+                  icon: const Icon(Icons.close_rounded, size: 18),
+                  label: const Text('Tolak'),
+                );
+
+                if (hasProof) {
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      primaryAction,
+                      const SizedBox(height: AppSpacing.sm),
+                      Row(
+                        children: [
+                          Expanded(child: rejectButton),
+                          const SizedBox(width: AppSpacing.sm),
+                          Expanded(
+                            child: OutlinedButton.icon(
+                              onPressed: () => _showProofDialog(
+                                context,
+                                displayApproval.proofImageUrl!,
+                              ),
+                              icon: const Icon(Icons.receipt_outlined, size: 18),
+                              label: const Text('Bukti'),
                             ),
                           ),
-                        );
-                      },
-                      icon: const Icon(Icons.done_all, size: 18),
-                      label: Text(
-                        order.isCash
-                            ? 'Tandai Selesai (uang diterima)'
-                            : 'Tandai Selesai',
+                        ],
                       ),
-                    ),
-                  ),
-                if (displayApproval?.proofImageUrl != null &&
-                    displayApproval!.proofImageUrl!.isNotEmpty) ...[
-                  const SizedBox(width: AppSpacing.sm),
-                  OutlinedButton.icon(
-                    onPressed: () => _showProofDialog(
-                      context,
-                      displayApproval.proofImageUrl!,
-                    ),
-                    icon: const Icon(Icons.receipt_outlined, size: 18),
-                    label: const Text('Bukti'),
-                  ),
-                ],
-              ],
+                    ],
+                  );
+                }
+
+                return Row(
+                  children: [
+                    Expanded(child: primaryAction),
+                    const SizedBox(width: AppSpacing.sm),
+                    rejectButton,
+                  ],
+                );
+              },
             ),
           ],
         ],
       ),
     );
+  }
+
+  Future<void> _showRejectDialog(
+    BuildContext context,
+    HitlApproval? approval,
+  ) async {
+    final initialReason =
+        approval?.rejectReasonOrSuggestedFor(order.totalAmount) ?? '';
+    final reasonCtrl = TextEditingController(text: initialReason);
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Tolak Pesanan'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Pesanan ${order.orderCode} akan dibatalkan, stok produk akan '
+              'dikembalikan otomatis, dan pesanan dihapus dari daftar Pesanan '
+              'serta Jadwal.',
+              style: AppText.bodyMd(ctx),
+            ),
+            const SizedBox(height: AppSpacing.md),
+            TextField(
+              controller: reasonCtrl,
+              decoration: const InputDecoration(
+                labelText: 'Alasan penolakan (opsional)',
+                hintText: 'Contoh: Nominal kurang / stok habis',
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: ctx.palette.error,
+              foregroundColor: ctx.palette.onError,
+            ),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Tolak'),
+          ),
+        ],
+      ),
+    );
+    if (confirm == true) {
+      final err = await controller.rejectOrder(
+        order,
+        reason: reasonCtrl.text,
+      );
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              err ??
+                  'Pesanan ${order.orderCode} ditolak dan stok dikembalikan.',
+            ),
+          ),
+        );
+      }
+    }
+    reasonCtrl.dispose();
   }
 
   Widget _buildDikemasAction(BuildContext context) {

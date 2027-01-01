@@ -50,6 +50,7 @@ class AppController extends ChangeNotifier {
   List<Product>? _cachedProductsForOverstock;
   List<Product> _cachedOverstockProducts = const [];
   List<HitlApproval>? _cachedApprovalsForPending;
+  List<OrderRecord>? _cachedOrdersForPending;
   List<HitlApproval> _cachedPendingApprovals = const [];
   List<OrderRecord>? _cachedOrdersForActive;
   List<OrderRecord> _cachedActiveOrders = const [];
@@ -87,9 +88,15 @@ class AppController extends ChangeNotifier {
   }
 
   List<HitlApproval> get pendingApprovals {
-    if (!identical(_cachedApprovalsForPending, approvals)) {
+    if (!identical(_cachedApprovalsForPending, approvals) ||
+        !identical(_cachedOrdersForPending, orders)) {
       _cachedApprovalsForPending = approvals;
-      _cachedPendingApprovals = approvals.where((a) => a.isPending).toList();
+      _cachedOrdersForPending = orders;
+      _cachedPendingApprovals = approvals.where((a) {
+        if (!a.isPending) return false;
+        final linked = orderById(a.orderId);
+        return linked == null || !linked.isCancelled;
+      }).toList();
     }
     return _cachedPendingApprovals;
   }
@@ -314,11 +321,13 @@ class AppController extends ChangeNotifier {
     for (final o in nextOrders) {
       final prev = _knownOrderStates[o.id];
       if (prev == null) {
-        NotificationService.show(
-          title: 'Pesanan Masuk ${o.orderCode}',
-          body:
-              '${o.customerName} (${o.paymentMethod.label}) • ${formatRupiah(o.totalAmount)}',
-        );
+        if (!o.isCancelled) {
+          NotificationService.show(
+            title: 'Pesanan Masuk ${o.orderCode}',
+            body:
+                '${o.customerName} (${o.paymentMethod.label}) • ${formatRupiah(o.totalAmount)}',
+          );
+        }
       } else {
         if (prev.paymentStatus != o.paymentStatus && o.isPaid) {
           NotificationService.show(
@@ -568,7 +577,33 @@ class AppController extends ChangeNotifier {
 
   Future<String?> rejectHitl(HitlApproval approval, String reason) async {
     try {
-      await repo.rejectOrderPayment(approvalId: approval.id, reason: reason);
+      final order = orderById(approval.orderId);
+      if (order != null) {
+        await repo.rejectOrder(
+          orderId: order.id,
+          approvalId: approval.id,
+          reason: reason,
+        );
+      } else {
+        await repo.rejectOrderPayment(approvalId: approval.id, reason: reason);
+      }
+      await refresh();
+      return null;
+    } catch (e) {
+      return friendlyError(e);
+    }
+  }
+
+  /// Menolak pesanan dari halaman Pesanan/Jadwal, mengembalikan stok produk,
+  /// dan menyembunyikan pesanan dari daftar aktif serta jadwal kirim.
+  Future<String?> rejectOrder(OrderRecord order, {String reason = ''}) async {
+    try {
+      final approval = pendingApprovalForOrder(order.id);
+      await repo.rejectOrder(
+        orderId: order.id,
+        approvalId: approval?.id,
+        reason: reason,
+      );
       await refresh();
       return null;
     } catch (e) {

@@ -682,13 +682,26 @@ class _HitlCard extends StatelessWidget {
     final confirm = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Tolak Bukti Transfer'),
-        content: TextField(
-          controller: reasonCtrl,
-          decoration: const InputDecoration(
-            labelText: 'Alasan penolakan',
-            hintText: 'Contoh: Nominal kurang Rp.5.000',
-          ),
+        title: const Text('Tolak Pesanan'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Pesanan ${approval.orderCode} akan dibatalkan, stok produk akan '
+              'dikembalikan otomatis, dan pesanan dihapus dari daftar Pesanan '
+              'serta Jadwal.',
+              style: AppText.bodyMd(ctx),
+            ),
+            const SizedBox(height: AppSpacing.md),
+            TextField(
+              controller: reasonCtrl,
+              decoration: const InputDecoration(
+                labelText: 'Alasan penolakan',
+                hintText: 'Contoh: Nominal kurang Rp.5.000',
+              ),
+            ),
+          ],
         ),
         actions: [
           TextButton(
@@ -696,6 +709,10 @@ class _HitlCard extends StatelessWidget {
             child: const Text('Batal'),
           ),
           FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: ctx.palette.error,
+              foregroundColor: ctx.palette.onError,
+            ),
             onPressed: () => Navigator.pop(ctx, true),
             child: const Text('Tolak'),
           ),
@@ -706,7 +723,12 @@ class _HitlCard extends StatelessWidget {
       final err = await controller.rejectHitl(approval, reasonCtrl.text);
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(err ?? 'Bukti transfer ditolak.')),
+          SnackBar(
+            content: Text(
+              err ??
+                  'Pesanan ${approval.orderCode} ditolak dan stok dikembalikan.',
+            ),
+          ),
         );
       }
     }

@@ -208,6 +208,158 @@ class DapurBekuRepository {
     );
   }
 
+  /// Menolak/membatalkan pesanan, mengembalikan stok produk (booked_stock atau
+  /// available_stock), serta menandai bukti transfer Pending sebagai Rejected.
+  /// Menggunakan RPC atomik `reject_order` bila tersedia di database, dan jatuh
+  /// ke pembaruan langsung jika migrasi `011_reject_order.sql` belum dijalankan.
+  Future<void> rejectOrder({
+    required String orderId,
+    String? approvalId,
+    String reason = '',
+  }) async {
+    final cleanReason = reason.trim();
+    try {
+      await _client.rpc(
+        'reject_order',
+        params: {
+          'p_order_id': orderId,
+          if (approvalId != null) 'p_approval_id': approvalId,
+          'p_reason': cleanReason,
+        },
+      );
+      return;
+    } on PostgrestException catch (e) {
+      final msg = e.message.toLowerCase();
+      final missingRpc =
+          e.code == 'PGRST202' ||
+          msg.contains('could not find the function') ||
+          msg.contains('does not exist');
+      if (!missingRpc) rethrow;
+    }
+
+    await _rejectOrderFallback(
+      orderId: orderId,
+      approvalId: approvalId,
+      reason: cleanReason,
+    );
+  }
+
+  Future<void> _rejectOrderFallback({
+    required String orderId,
+    String? approvalId,
+    required String reason,
+  }) async {
+    final uid = _sellerId;
+    final row = await _client
+        .from('orders')
+        .select('id, order_code, payment_status, fulfillment_status, items')
+        .eq('id', orderId)
+        .eq('seller_id', uid)
+        .maybeSingle();
+
+    if (row == null) {
+      throw const PostgrestException(message: 'Pesanan tidak ditemukan.');
+    }
+
+    final paymentStatus = (row['payment_status'] as String? ?? '').trim();
+    final fulfillmentStatus = (row['fulfillment_status'] as String? ?? '')
+        .trim();
+    final orderCode = row['order_code'] as String? ?? '';
+    final payLower = paymentStatus.toLowerCase();
+    final fulLower = fulfillmentStatus.toLowerCase();
+
+    if (payLower == 'dibatalkan' ||
+        payLower == 'ditolak' ||
+        fulLower == 'dibatalkan' ||
+        fulLower == 'ditolak') {
+      throw PostgrestException(
+        message: 'Pesanan $orderCode sudah ditolak atau dibatalkan.',
+      );
+    }
+    if (fulLower == 'selesai') {
+      throw PostgrestException(
+        message:
+            'Pesanan $orderCode sudah selesai dan tidak dapat ditolak.',
+      );
+    }
+
+    final wasDeducted =
+        paymentStatus == 'Lunas' || paymentStatus == 'Bayar di Tempat';
+    final rawItems = row['items'];
+    if (rawItems is List) {
+      final qtyByProduct = <String, int>{};
+      for (final raw in rawItems.whereType<Map>()) {
+        final pid = raw['product_id']?.toString() ?? '';
+        final qty = (raw['qty'] as num?)?.toInt() ?? 0;
+        if (pid.isEmpty || qty <= 0) continue;
+        qtyByProduct[pid] = (qtyByProduct[pid] ?? 0) + qty;
+      }
+
+      for (final entry in qtyByProduct.entries) {
+        final prod = await _client
+            .from('products')
+            .select('available_stock, booked_stock')
+            .eq('id', entry.key)
+            .eq('seller_id', uid)
+            .maybeSingle();
+        if (prod == null) continue;
+
+        final avail = (prod['available_stock'] as num?)?.toInt() ?? 0;
+        final booked = (prod['booked_stock'] as num?)?.toInt() ?? 0;
+        final now = DateTime.now().toIso8601String();
+
+        if (wasDeducted) {
+          await _client
+              .from('products')
+              .update({
+                'available_stock': avail + entry.value,
+                'updated_at': now,
+              })
+              .eq('id', entry.key)
+              .eq('seller_id', uid);
+        } else {
+          final nextBooked = booked > entry.value ? booked - entry.value : 0;
+          await _client
+              .from('products')
+              .update({
+                'booked_stock': nextBooked,
+                'updated_at': now,
+              })
+              .eq('id', entry.key)
+              .eq('seller_id', uid);
+        }
+      }
+    }
+
+    await _client
+        .from('orders')
+        .update({
+          'payment_status': 'Dibatalkan',
+          'fulfillment_status': 'Dibatalkan',
+        })
+        .eq('id', orderId)
+        .eq('seller_id', uid);
+
+    final approvalUpdate = <String, dynamic>{
+      'approval_status': 'Rejected',
+      if (reason.isNotEmpty) 'reject_reason': reason,
+    };
+    if (approvalId != null) {
+      await _client
+          .from('hitl_approvals')
+          .update(approvalUpdate)
+          .eq('id', approvalId)
+          .eq('seller_id', uid)
+          .eq('approval_status', 'Pending');
+    }
+    await _client
+        .from('hitl_approvals')
+        .update(approvalUpdate)
+        .eq('order_id', orderId)
+        .eq('seller_id', uid)
+        .eq('approval_status', 'Pending');
+  }
+
   Future<void> updateOrderFulfillmentStatus(
     String orderId,
     String status,

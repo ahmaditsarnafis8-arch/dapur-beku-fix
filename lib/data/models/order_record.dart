@@ -88,7 +88,11 @@ class OrderRecord {
   bool get isCashOnDelivery =>
       isCash && paymentStatus.toLowerCase() == 'bayar di tempat';
   bool get isConfirmed => isPaid || isCashOnDelivery;
-  bool get isCancelled => paymentStatus.toLowerCase() == 'dibatalkan';
+  bool get isCancelled =>
+      paymentStatus.toLowerCase() == 'dibatalkan' ||
+      paymentStatus.toLowerCase() == 'ditolak' ||
+      fulfillmentStatus.toLowerCase() == 'dibatalkan' ||
+      fulfillmentStatus.toLowerCase() == 'ditolak';
 
   /// Benar jika pesanan harus diantar ke alamat pembeli (bukan ambil sendiri).
   bool get isDeliveryOrder {
