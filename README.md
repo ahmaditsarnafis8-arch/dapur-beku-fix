@@ -222,7 +222,7 @@ Untuk mempermudah proses *smoke test* oleh dewan juri tanpa perlu membuat akun b
 
 | Peran | Nama Toko | Email | Password |
 | :--- | :--- | :--- | :--- |
-| Penjual (Demo) | `Dapur Beku Demo` | `<ISI_EMAIL_DEMO>` | `<ISI_PASSWORD_DEMO>` |
+| Penjual (Demo) | `Dapur Beku Demo` | `akugklaku@gmail.com` | `tsar160408` |
 
 > ⚠️ **Catatan untuk Tim:** Sebelum pengumpulan final, buat akun demo aktif di aplikasi (atau Supabase Auth) dengan data produk & pesanan contoh, lalu ganti `<ISI_EMAIL_DEMO>` dan `<ISI_PASSWORD_DEMO>` di atas dengan kredensial tersebut. Pastikan akun demo tetap aktif minimal hingga **19 Januari 2027** (disarankan hingga **30 Januari 2027**).
 >
