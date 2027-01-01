@@ -150,86 +150,90 @@ class _AiAssistiveButtonState extends State<AiAssistiveButton>
             alignment: Alignment.center,
             children: [
               if (_pulseController != null)
-                AnimatedBuilder(
-                  animation: _pulseController!,
-                  builder: (context, child) {
-                    final t = Curves.easeOut.transform(_pulseController!.value);
-                    final scale = 1.0 + 0.35 * t;
-                    final opacity = (1.0 - t).clamp(0.0, 1.0);
-                    return IgnorePointer(
-                      child: Transform.scale(
-                        scale: scale,
-                        child: Opacity(opacity: opacity, child: child),
+                RepaintBoundary(
+                  child: AnimatedBuilder(
+                    animation: _pulseController!,
+                    builder: (context, child) {
+                      final t = Curves.easeOut.transform(_pulseController!.value);
+                      final scale = 1.0 + 0.35 * t;
+                      final opacity = (1.0 - t).clamp(0.0, 1.0);
+                      return IgnorePointer(
+                        child: Transform.scale(
+                          scale: scale,
+                          child: Opacity(opacity: opacity, child: child),
+                        ),
+                      );
+                    },
+                    child: Container(
+                      width: 54,
+                      height: 54,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: palette.orbHalo,
                       ),
-                    );
-                  },
-                  child: Container(
-                    width: 54,
-                    height: 54,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: palette.orbHalo,
                     ),
                   ),
                 ),
-              DecoratedBox(
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  gradient: LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: [palette.headerBg, palette.headerControlBg],
-                  ),
-                  border: Border.all(
-                    color: palette.headerOn.withValues(alpha: 0.42),
-                    width: 1.5,
-                  ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: palette.accent.withValues(alpha: 0.42),
-                      blurRadius: 16,
-                      spreadRadius: 1,
+              RepaintBoundary(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    gradient: LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: [palette.headerBg, palette.headerControlBg],
                     ),
-                    BoxShadow(
-                      color: palette.orbShadow,
-                      blurRadius: 12,
-                      offset: const Offset(0, 4),
+                    border: Border.all(
+                      color: palette.headerOn.withValues(alpha: 0.42),
+                      width: 1.5,
                     ),
-                  ],
-                ),
-                child: ClipOval(
-                  child: Stack(
-                    fit: StackFit.expand,
-                    children: [
-                      IgnorePointer(
-                        child: DecoratedBox(
-                          decoration: BoxDecoration(
-                            gradient: RadialGradient(
-                              center: const Alignment(-0.45, -0.45),
-                              radius: 0.85,
-                              colors: [
-                                palette.headerOn.withValues(alpha: 0.18),
-                                palette.headerOn.withValues(alpha: 0.0),
-                              ],
+                    boxShadow: [
+                      BoxShadow(
+                        color: palette.accent.withValues(alpha: 0.42),
+                        blurRadius: 16,
+                        spreadRadius: 1,
+                      ),
+                      BoxShadow(
+                        color: palette.orbShadow,
+                        blurRadius: 12,
+                        offset: const Offset(0, 4),
+                      ),
+                    ],
+                  ),
+                  child: ClipOval(
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        IgnorePointer(
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(
+                              gradient: RadialGradient(
+                                center: const Alignment(-0.45, -0.45),
+                                radius: 0.85,
+                                colors: [
+                                  palette.headerOn.withValues(alpha: 0.18),
+                                  palette.headerOn.withValues(alpha: 0.0),
+                                ],
+                              ),
                             ),
                           ),
                         ),
-                      ),
-                      Material(
-                        color: Colors.transparent,
-                        shape: const CircleBorder(),
-                        child: InkWell(
-                          customBorder: const CircleBorder(),
-                          onHighlightChanged: (highlighted) {
-                            if (_isPressed != highlighted) {
-                              setState(() => _isPressed = highlighted);
-                            }
-                          },
-                          onTap: () => _openAiDialog(context),
-                          child: const Center(child: FrostBotMark()),
+                        Material(
+                          color: Colors.transparent,
+                          shape: const CircleBorder(),
+                          child: InkWell(
+                            customBorder: const CircleBorder(),
+                            onHighlightChanged: (highlighted) {
+                              if (_isPressed != highlighted) {
+                                setState(() => _isPressed = highlighted);
+                              }
+                            },
+                            onTap: () => _openAiDialog(context),
+                            child: const Center(child: FrostBotMark()),
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
               ),

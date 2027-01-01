@@ -44,21 +44,63 @@ class AppController extends ChangeNotifier {
   final Map<String, ({String paymentStatus, String fulfillmentStatus})>
       _knownOrderStates = {};
 
+  // --- Memoization cache berbasis identitas referensi agar aman untuk mutasi langsung ---
+  List<Product>? _cachedProductsForAttention;
+  List<Product> _cachedAttentionProducts = const [];
+  List<Product>? _cachedProductsForOverstock;
+  List<Product> _cachedOverstockProducts = const [];
+  List<HitlApproval>? _cachedApprovalsForPending;
+  List<HitlApproval> _cachedPendingApprovals = const [];
+  List<OrderRecord>? _cachedOrdersForActive;
+  List<OrderRecord> _cachedActiveOrders = const [];
+  List<OrderRecord>? _cachedOrdersForScheduled;
+  List<OrderRecord> _cachedScheduledDeliveries = const [];
+  List<OrderRecord>? _cachedOrdersForConflicts;
+  List<
+      ({
+        String key,
+        DateTime date,
+        String timeLabel,
+        List<OrderRecord> orders,
+      })> _cachedConflictingGroups = const [];
+
   // --- Computed metrics untuk Beranda, Order, & AssistiveTouch AI ---
 
-  List<Product> get attentionProducts =>
-      products.where((p) => p.status != StockStatus.aman).toList()
-        ..sort((a, b) => a.readyStock.compareTo(b.readyStock));
+  List<Product> get attentionProducts {
+    if (!identical(_cachedProductsForAttention, products)) {
+      _cachedProductsForAttention = products;
+      _cachedAttentionProducts =
+          products.where((p) => p.status != StockStatus.aman).toList()
+            ..sort((a, b) => a.readyStock.compareTo(b.readyStock));
+    }
+    return _cachedAttentionProducts;
+  }
 
-  List<Product> get overstockProducts => products
-      .where((p) => p.readyStock >= p.minStock * 4 && p.readyStock >= 15)
-      .toList();
+  List<Product> get overstockProducts {
+    if (!identical(_cachedProductsForOverstock, products)) {
+      _cachedProductsForOverstock = products;
+      _cachedOverstockProducts = products
+          .where((p) => p.readyStock >= p.minStock * 4 && p.readyStock >= 15)
+          .toList();
+    }
+    return _cachedOverstockProducts;
+  }
 
-  List<HitlApproval> get pendingApprovals =>
-      approvals.where((a) => a.isPending).toList();
+  List<HitlApproval> get pendingApprovals {
+    if (!identical(_cachedApprovalsForPending, approvals)) {
+      _cachedApprovalsForPending = approvals;
+      _cachedPendingApprovals = approvals.where((a) => a.isPending).toList();
+    }
+    return _cachedPendingApprovals;
+  }
 
-  List<OrderRecord> get activeOrders =>
-      orders.where((o) => !o.isCancelled).toList();
+  List<OrderRecord> get activeOrders {
+    if (!identical(_cachedOrdersForActive, orders)) {
+      _cachedOrdersForActive = orders;
+      _cachedActiveOrders = orders.where((o) => !o.isCancelled).toList();
+    }
+    return _cachedActiveOrders;
+  }
 
   List<OrderRecord> get todayDeliveries {
     final now = DateTime.now();
@@ -89,19 +131,23 @@ class AppController extends ChangeNotifier {
   /// Semua pesanan aktif yang harus masuk ke Jadwal Kirim:
   /// pesanan sudah terkonfirmasi atau pesanan wajib diantar yang belum selesai.
   List<OrderRecord> get scheduledDeliveries {
-    final list = activeOrders
-        .where(
-          (o) =>
-              o.normalizedStatus != 'Selesai' &&
-              (o.isConfirmed || o.isDeliveryOrder),
-        )
-        .toList();
-    list.sort((a, b) {
-      final da = a.scheduledDateTime ?? a.scheduledDate;
-      final db = b.scheduledDateTime ?? b.scheduledDate;
-      return da.compareTo(db);
-    });
-    return list;
+    if (!identical(_cachedOrdersForScheduled, orders)) {
+      _cachedOrdersForScheduled = orders;
+      final list = activeOrders
+          .where(
+            (o) =>
+                o.normalizedStatus != 'Selesai' &&
+                (o.isConfirmed || o.isDeliveryOrder),
+          )
+          .toList();
+      list.sort((a, b) {
+        final da = a.scheduledDateTime ?? a.scheduledDate;
+        final db = b.scheduledDateTime ?? b.scheduledDate;
+        return da.compareTo(db);
+      });
+      _cachedScheduledDeliveries = list;
+    }
+    return _cachedScheduledDeliveries;
   }
 
   /// Kelompok jadwal antar yang bertabrakan (2+ order pada tanggal & jam sama).
@@ -112,30 +158,34 @@ class AppController extends ChangeNotifier {
         String timeLabel,
         List<OrderRecord> orders,
       })> get conflictingScheduleGroups {
-    final grouped = <String, List<OrderRecord>>{};
-    for (final o in scheduledDeliveries) {
-      final key = o.scheduleConflictKey;
-      if (key == null) continue;
-      grouped.putIfAbsent(key, () => []).add(o);
+    if (!identical(_cachedOrdersForConflicts, orders)) {
+      _cachedOrdersForConflicts = orders;
+      final grouped = <String, List<OrderRecord>>{};
+      for (final o in scheduledDeliveries) {
+        final key = o.scheduleConflictKey;
+        if (key == null) continue;
+        grouped.putIfAbsent(key, () => []).add(o);
+      }
+      final result = <({
+        String key,
+        DateTime date,
+        String timeLabel,
+        List<OrderRecord> orders,
+      })>[];
+      for (final entry in grouped.entries) {
+        if (entry.value.length < 2) continue;
+        final sample = entry.value.first;
+        result.add((
+          key: entry.key,
+          date: sample.scheduledDate,
+          timeLabel: sample.formattedScheduledTime,
+          orders: entry.value,
+        ));
+      }
+      result.sort((a, b) => a.key.compareTo(b.key));
+      _cachedConflictingGroups = result;
     }
-    final result = <({
-      String key,
-      DateTime date,
-      String timeLabel,
-      List<OrderRecord> orders,
-    })>[];
-    for (final entry in grouped.entries) {
-      if (entry.value.length < 2) continue;
-      final sample = entry.value.first;
-      result.add((
-        key: entry.key,
-        date: sample.scheduledDate,
-        timeLabel: sample.formattedScheduledTime,
-        orders: entry.value,
-      ));
-    }
-    result.sort((a, b) => a.key.compareTo(b.key));
-    return result;
+    return _cachedConflictingGroups;
   }
 
   int get jadwalKirimCount => scheduledDeliveries.length;

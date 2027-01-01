@@ -230,7 +230,9 @@ class _AppShellState extends State<AppShell> {
             body: Stack(
               fit: StackFit.expand,
               children: [
-                const Positioned.fill(child: GlassBackdrop()),
+                const Positioned.fill(
+                  child: RepaintBoundary(child: GlassBackdrop()),
+                ),
                 NotificationScope(
                   controller: widget.notificationController,
                   onNavigateTab: _setTab,
@@ -239,13 +241,15 @@ class _AppShellState extends State<AppShell> {
                       Positioned.fill(
                         child: Column(
                           children: [
-                            FrostHeader(
-                              storeName: widget.controller.settings.storeName,
-                              bottomChild: _index == AppTabs.beranda
-                                  ? BerandaSummaryCard(
-                                      controller: widget.controller,
-                                    )
-                                  : null,
+                            RepaintBoundary(
+                              child: FrostHeader(
+                                storeName: widget.controller.settings.storeName,
+                                bottomChild: _index == AppTabs.beranda
+                                    ? BerandaSummaryCard(
+                                        controller: widget.controller,
+                                      )
+                                    : null,
+                              ),
                             ),
                             Expanded(child: pageStack!),
                           ],

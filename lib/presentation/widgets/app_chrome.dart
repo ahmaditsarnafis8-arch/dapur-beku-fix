@@ -116,34 +116,28 @@ class _FrostHeaderState extends State<FrostHeader> {
                 ),
                 const SizedBox(width: AppSpacing.sm + 4),
                 Expanded(
-                  child: ValueListenableBuilder<DateTime>(
-                    valueListenable: _now,
-                    builder: (context, now, _) {
-                      final dateLabel = formatHeaderDate(now);
-                      final timeLabel = formatRealtimeClock(now);
-                      return Semantics(
-                        container: true,
-                        label: headerSemanticsLabel(
-                          storeLabel: storeLabel,
-                          dateLabel: '$dateLabel, $timeLabel',
+                  child: Semantics(
+                    container: true,
+                    label: headerSemanticsLabel(
+                      storeLabel: storeLabel,
+                      dateLabel:
+                          '${formatHeaderDate(_now.value)}, ${formatRealtimeClock(_now.value)}',
+                    ),
+                    child: ExcludeSemantics(
+                      child: Text(
+                        AppInfo.appName,
+                        style: AppText.headlineMd(
+                          context,
+                          color: palette.headerOn,
+                        ).copyWith(
+                          fontSize: 21,
+                          height: 1.15,
+                          letterSpacing: -0.2,
                         ),
-                        child: ExcludeSemantics(
-                          child: Text(
-                            AppInfo.appName,
-                            style: AppText.headlineMd(
-                              context,
-                              color: palette.headerOn,
-                            ).copyWith(
-                              fontSize: 21,
-                              height: 1.15,
-                              letterSpacing: -0.2,
-                            ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                      );
-                    },
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
                   ),
                 ),
                 const SizedBox(width: AppSpacing.sm),
@@ -258,26 +252,28 @@ class _FrostHeaderState extends State<FrostHeader> {
                         : const SizedBox.shrink(),
                   ),
                   const SizedBox(width: AppSpacing.sm),
-                  ValueListenableBuilder<DateTime>(
-                    valueListenable: _now,
-                    builder: (context, now, _) => Column(
-                      crossAxisAlignment: CrossAxisAlignment.end,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          formatHeaderDate(now),
-                          style: dateStyle,
-                          maxLines: 1,
-                          softWrap: false,
-                        ),
-                        const SizedBox(height: 1),
-                        Text(
-                          formatRealtimeClock(now),
-                          style: clockStyle,
-                          maxLines: 1,
-                          softWrap: false,
-                        ),
-                      ],
+                  RepaintBoundary(
+                    child: ValueListenableBuilder<DateTime>(
+                      valueListenable: _now,
+                      builder: (context, now, _) => Column(
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            formatHeaderDate(now),
+                            style: dateStyle,
+                            maxLines: 1,
+                            softWrap: false,
+                          ),
+                          const SizedBox(height: 1),
+                          Text(
+                            formatRealtimeClock(now),
+                            style: clockStyle,
+                            maxLines: 1,
+                            softWrap: false,
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ],
@@ -450,20 +446,22 @@ class SurfaceCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return LiquidGlass(
-      borderRadius: BorderRadius.circular(AppRadius.lg),
-      blur: 0,
-      frost: 0.3,
-      sheenAlpha: 0.1,
-      fillOpacity: 0.82,
-      padding: padding,
-      child: Material(
-        color: Colors.transparent,
+    return RepaintBoundary(
+      child: LiquidGlass(
         borderRadius: BorderRadius.circular(AppRadius.lg),
-        child: InkWell(
+        blur: 0,
+        frost: 0.3,
+        sheenAlpha: 0.1,
+        fillOpacity: 0.82,
+        padding: padding,
+        child: Material(
+          color: Colors.transparent,
           borderRadius: BorderRadius.circular(AppRadius.lg),
-          onTap: onTap,
-          child: child,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(AppRadius.lg),
+            onTap: onTap,
+            child: child,
+          ),
         ),
       ),
     );

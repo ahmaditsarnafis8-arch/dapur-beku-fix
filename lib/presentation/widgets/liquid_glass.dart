@@ -190,6 +190,19 @@ class LiquidGlass extends StatelessWidget {
   final List<Color>? fillColors;
   final Color? borderColor;
 
+  static final Map<(double, bool), ui.ImageFilter> _filterCache = {};
+
+  static ui.ImageFilter _cachedFilter(double blur, bool isDark) {
+    final key = (blur, isDark);
+    return _filterCache.putIfAbsent(
+      key,
+      () => ui.ImageFilter.compose(
+        outer: ColorFilter.matrix(saturationMatrix(isDark ? 1.35 : 1.6)),
+        inner: ui.ImageFilter.blur(sigmaX: blur, sigmaY: blur),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
@@ -201,16 +214,18 @@ class LiquidGlass extends StatelessWidget {
       children: [
         Positioned.fill(
           child: IgnorePointer(
-            child: CustomPaint(
-              painter: _GlassFillPainter(
-                borderRadius: resolved,
-                isDark: isDark,
-                palette: palette,
-                tone: tone,
-                fillOpacity: fillOpacity,
-                sheenAlpha: sheenAlpha,
-                frost: frost,
-                fillColors: fillColors,
+            child: RepaintBoundary(
+              child: CustomPaint(
+                painter: _GlassFillPainter(
+                  borderRadius: resolved,
+                  isDark: isDark,
+                  palette: palette,
+                  tone: tone,
+                  fillOpacity: fillOpacity,
+                  sheenAlpha: sheenAlpha,
+                  frost: frost,
+                  fillColors: fillColors,
+                ),
               ),
             ),
           ),
@@ -218,14 +233,16 @@ class LiquidGlass extends StatelessWidget {
         Padding(padding: padding, child: child),
         Positioned.fill(
           child: IgnorePointer(
-            child: CustomPaint(
-              painter: _GlassRimPainter(
-                borderRadius: resolved,
-                isDark: isDark,
-                palette: palette,
-                tone: tone,
-                frost: frost,
-                borderColor: borderColor,
+            child: RepaintBoundary(
+              child: CustomPaint(
+                painter: _GlassRimPainter(
+                  borderRadius: resolved,
+                  isDark: isDark,
+                  palette: palette,
+                  tone: tone,
+                  frost: frost,
+                  borderColor: borderColor,
+                ),
               ),
             ),
           ),
@@ -236,13 +253,12 @@ class LiquidGlass extends StatelessWidget {
     if (blur <= 0) {
       return ClipRRect(borderRadius: resolved, child: body);
     }
-    final filter = ui.ImageFilter.compose(
-      outer: ColorFilter.matrix(saturationMatrix(isDark ? 1.35 : 1.6)),
-      inner: ui.ImageFilter.blur(sigmaX: blur, sigmaY: blur),
-    );
     return ClipRRect(
       borderRadius: resolved,
-      child: BackdropFilter(filter: filter, child: body),
+      child: BackdropFilter(
+        filter: _cachedFilter(blur, isDark),
+        child: body,
+      ),
     );
   }
 }
@@ -445,32 +461,46 @@ class _GlassRimPainter extends CustomPainter {
       canvas.drawRRect(rrect.deflate(3.0), frostGlow);
 
       // Kristal es radial di tepi dalam (referensi frost rim).
-      final ticks = 46;
       final edgeInset = math.min(2.0, size.shortestSide * 0.1);
-      for (var i = 0; i < ticks; i++) {
-        final angle = (i / ticks) * math.pi * 2 + (_hash(i, 31.7) - 0.5) * 0.07;
-        final ox =
-            size.width / 2 + math.cos(angle) * (size.width / 2 - edgeInset);
-        final oy =
-            size.height / 2 + math.sin(angle) * (size.height / 2 - edgeInset);
-        final len = (0.035 + _hash(i, 33.1) * 0.055) *
-            size.shortestSide *
-            (0.5 + frost);
-        final tickPaint = Paint()
-          ..color = Colors.white.withValues(
-            alpha: (0.1 + _hash(i, 35.3) * 0.14) * frost,
-          )
-          ..strokeWidth = 1.0
-          ..strokeCap = StrokeCap.round;
+      final halfW = size.width / 2;
+      final halfH = size.height / 2;
+      final radiusX = halfW - edgeInset;
+      final radiusY = halfH - edgeInset;
+      final lenScale = size.shortestSide * (0.5 + frost);
+      final tickPaint = Paint()
+        ..strokeWidth = 1.0
+        ..strokeCap = StrokeCap.round;
+      for (final tick in _rimTicks) {
+        final ox = halfW + tick.cos * radiusX;
+        final oy = halfH + tick.sin * radiusY;
+        final len = tick.lenFactor * lenScale;
+        tickPaint.color = Colors.white.withValues(
+          alpha: tick.alphaFactor * frost,
+        );
         canvas.drawLine(
           Offset(ox, oy),
-          Offset(ox - math.cos(angle) * len, oy - math.sin(angle) * len),
+          Offset(ox - tick.cos * len, oy - tick.sin * len),
           tickPaint,
         );
       }
       canvas.restore();
     }
   }
+
+  static const int _rimTickCount = 46;
+  static final List<({double cos, double sin, double lenFactor, double alphaFactor})>
+      _rimTicks = List.unmodifiable(
+    List.generate(_rimTickCount, (i) {
+      final angle =
+          (i / _rimTickCount) * math.pi * 2 + (_hash(i, 31.7) - 0.5) * 0.07;
+      return (
+        cos: math.cos(angle),
+        sin: math.sin(angle),
+        lenFactor: 0.035 + _hash(i, 33.1) * 0.055,
+        alphaFactor: 0.1 + _hash(i, 35.3) * 0.14,
+      );
+    }),
+  );
 
   @override
   bool shouldRepaint(covariant _GlassRimPainter oldDelegate) {
@@ -877,31 +907,47 @@ class _SnowstormOverlayPainter extends CustomPainter {
       );
 
       // Kristal es di tepi (frost rim).
-      final ticks = 34;
       final inset = math.min(2.0, size.shortestSide * 0.12);
-      for (var i = 0; i < ticks; i++) {
-        final angle = (i / ticks) * math.pi * 2 + (_hash(i, 20.1) - 0.5) * 0.06;
-        final ox = size.width / 2 + math.cos(angle) * (size.width / 2 - inset);
-        final oy =
-            size.height / 2 + math.sin(angle) * (size.height / 2 - inset);
-        final len = (0.05 + _hash(i, 21.7) * 0.07) *
-            size.shortestSide *
-            (0.6 + 0.8 * t);
-        final tickPaint = Paint()
-          ..color = Colors.white.withValues(
-            alpha: (0.12 + _hash(i, 23.3) * 0.16) * t * strength,
-          )
-          ..strokeWidth = 1.0
-          ..strokeCap = StrokeCap.round;
+      final halfW = size.width / 2;
+      final halfH = size.height / 2;
+      final radiusX = halfW - inset;
+      final radiusY = halfH - inset;
+      final lenScale = size.shortestSide * (0.6 + 0.8 * t);
+      final alphaScale = t * strength;
+      final tickPaint = Paint()
+        ..strokeWidth = 1.0
+        ..strokeCap = StrokeCap.round;
+      for (final tick in _overlayTicks) {
+        final ox = halfW + tick.cos * radiusX;
+        final oy = halfH + tick.sin * radiusY;
+        final len = tick.lenFactor * lenScale;
+        tickPaint.color = Colors.white.withValues(
+          alpha: tick.alphaFactor * alphaScale,
+        );
         canvas.drawLine(
           Offset(ox, oy),
-          Offset(ox - math.cos(angle) * len, oy - math.sin(angle) * len),
+          Offset(ox - tick.cos * len, oy - tick.sin * len),
           tickPaint,
         );
       }
     }
     canvas.restore();
   }
+
+  static const int _overlayTickCount = 34;
+  static final List<({double cos, double sin, double lenFactor, double alphaFactor})>
+      _overlayTicks = List.unmodifiable(
+    List.generate(_overlayTickCount, (i) {
+      final angle =
+          (i / _overlayTickCount) * math.pi * 2 + (_hash(i, 20.1) - 0.5) * 0.06;
+      return (
+        cos: math.cos(angle),
+        sin: math.sin(angle),
+        lenFactor: 0.05 + _hash(i, 21.7) * 0.07,
+        alphaFactor: 0.12 + _hash(i, 23.3) * 0.16,
+      );
+    }),
+  );
 
   @override
   bool shouldRepaint(covariant _SnowstormOverlayPainter oldDelegate) {

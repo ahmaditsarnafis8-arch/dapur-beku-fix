@@ -164,13 +164,35 @@ class _DeliveryCountdownBadgeState extends State<DeliveryCountdownBadge>
   Timer? _ticker;
   AnimationController? _blinkCtrl;
   DateTime _now = DateTime.now();
+  String _lastRenderedText = '';
+  int _lastUrgencyBucket = -1;
+
+  int _urgencyBucket(Duration diff) {
+    if (diff.inMinutes <= 15) return 0;
+    if (diff.inMinutes <= 60) return 1;
+    return 2;
+  }
 
   @override
   void initState() {
     super.initState();
+    final initialDiff = widget.targetTime.difference(_now);
+    _lastRenderedText = _formatRemaining(initialDiff);
+    _lastUrgencyBucket = _urgencyBucket(initialDiff);
     _ticker = Timer.periodic(const Duration(seconds: 1), (_) {
       if (!mounted) return;
-      setState(() => _now = DateTime.now());
+      final nextNow = DateTime.now();
+      final nextDiff = widget.targetTime.difference(nextNow);
+      final nextText = _formatRemaining(nextDiff);
+      final nextBucket = _urgencyBucket(nextDiff);
+      if (nextText == _lastRenderedText && nextBucket == _lastUrgencyBucket) {
+        return;
+      }
+      setState(() {
+        _now = nextNow;
+        _lastRenderedText = nextText;
+        _lastUrgencyBucket = nextBucket;
+      });
     });
   }
 
@@ -282,28 +304,30 @@ class _DeliveryCountdownBadgeState extends State<DeliveryCountdownBadge>
       );
     }
 
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-      decoration: BoxDecoration(
-        color: bg,
-        borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: border),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          dot,
-          const SizedBox(width: 6),
-          Text(
-            displayText,
-            style: AppText.monoMd(
-              context,
-              color: fg,
-              size: 11,
-              weight: FontWeight.w600,
+    return RepaintBoundary(
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+        decoration: BoxDecoration(
+          color: bg,
+          borderRadius: BorderRadius.circular(999),
+          border: Border.all(color: border),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            dot,
+            const SizedBox(width: 6),
+            Text(
+              displayText,
+              style: AppText.monoMd(
+                context,
+                color: fg,
+                size: 11,
+                weight: FontWeight.w600,
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

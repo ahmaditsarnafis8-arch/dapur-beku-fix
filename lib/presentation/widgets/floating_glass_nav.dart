@@ -518,16 +518,18 @@ class _IndicatorPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(999),
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [palette.navIndicatorTop, palette.navIndicatorBottom],
+    return RepaintBoundary(
+      child: Container(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(999),
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [palette.navIndicatorTop, palette.navIndicatorBottom],
+          ),
+          border: Border.all(color: palette.navIndicatorBorder, width: 1),
+          boxShadow: [BoxShadow(color: palette.navIndicatorGlow, blurRadius: 14)],
         ),
-        border: Border.all(color: palette.navIndicatorBorder, width: 1),
-        boxShadow: [BoxShadow(color: palette.navIndicatorGlow, blurRadius: 14)],
       ),
     );
   }
