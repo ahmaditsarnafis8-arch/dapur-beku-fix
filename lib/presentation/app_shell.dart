@@ -46,6 +46,7 @@ class _AppShellState extends State<AppShell> {
   @override
   void initState() {
     super.initState();
+    widget.controller.addListener(_syncOrders);
     widget.controller.start();
     _bindNotifications();
   }
@@ -53,11 +54,17 @@ class _AppShellState extends State<AppShell> {
   @override
   void didUpdateWidget(covariant AppShell oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.controller != widget.controller) {
+      oldWidget.controller.removeListener(_syncOrders);
+      widget.controller.addListener(_syncOrders);
+    }
     if (oldWidget.notificationController != widget.notificationController) {
       _notifSub?.cancel();
       _bindNotifications();
     }
   }
+
+  void _syncOrders() => widget.notificationController.syncOrders(widget.controller.orders);
 
   void _bindNotifications() {
     widget.notificationController.start(
@@ -78,6 +85,7 @@ class _AppShellState extends State<AppShell> {
   @override
   void dispose() {
     _notifSub?.cancel();
+    widget.controller.removeListener(_syncOrders);
     _openRestockSignal.dispose();
     _openJadwalKirimSignal.dispose();
     super.dispose();

@@ -25,15 +25,14 @@
 | :--- | :--- |
 | **Tautan Repositori Kode** | https://github.com/ahmaditsarnafis8-arch/dapur-beku-fix *(public repository)* |
 | **Tautan Aplikasi Berjalan (APK Release)** | https://github.com/ahmaditsarnafis8-arch/dapur-beku-fix/releases/latest |
-| **Platform** | Android (`.apk`) + pendamping opsional Bot WhatsApp (`wa-bot/`) |
-| **Versi Aplikasi** | `1.0.0+1` (`com.dapurbeku.dapur_beku`) |
-| **Masa Aktif Tautan** | Aktif tanpa otorisasi hingga melewati **19 Januari 2027 pukul 23.59 WIB** *(dipertahankan hingga eksibisi Awarding **30 Januari 2027**)* |
+| **Platform** | Android (`.apk`) + pendamping Bot WhatsApp (`wa-bot/`) |
+| **Versi Aplikasi** | `1.0.3` (`com.dapurbeku.dapur_beku`) |
 
 ---
 
 ## Tentang Proyek
 
-**Dapur Beku** adalah aplikasi Android manajemen bisnis cerdas berbasis **Flutter** dan **Supabase Realtime** yang membantu pelaku usaha (khususnya *frozen food* & UMKM berbasis pesanan WhatsApp) mengelola operasional dalam satu tempat—mulai dari pemantauan stok langsung, rekap pesanan otomatis, verifikasi bukti transfer berbasis *Human-in-the-Loop (HITL)*, penjadwalan pengiriman, hingga perencanaan isi ulang (*restock*).
+**Dapur Beku** adalah aplikasi manajemen bisnis cerdas berbasis **Flutter** dan **Supabase Realtime** yang dirancang untuk membantu berbagai jenis pelaku **UMKM** mengelola operasional usaha secara praktis, efisien, dan terintegrasi. Aplikasi ini mendukung pengelolaan bisnis yang memanfaatkan **WhatsApp** sebagai sarana komunikasi dan penerimaan pesanan pelanggan, mulai dari pemantauan stok secara real-time, rekap pesanan otomatis, verifikasi bukti pembayaran berbasis *Human-in-the-Loop (HITL)*, penjadwalan pengiriman, hingga perencanaan pengisian ulang stok (*restock*).
 
 Aplikasi ini bekerja berdampingan dengan layanan **Bot WhatsApp AI** (di folder [`wa-bot/`](./wa-bot)) yang melayani pertanyaan pelanggan, mengunci stok saat order dikonfirmasi, mengirim struk invoice PNG dan QRIS dinamis, serta memanfaatkan **Gemini Vision** untuk membaca nominal pada bukti transfer.
 
@@ -45,10 +44,10 @@ Aplikasi ini bekerja berdampingan dengan layanan **Bot WhatsApp AI** (di folder 
 - **Autentikasi & Multi-Tenant Penjual:** Registrasi, login, lupa password, ubah password, dan hapus akun permanen (`delete_seller_account`) berbasis **Supabase Auth** dengan isolasi data per toko (`seller_id` + Row Level Security).
 - **Beranda (*Dashboard*):** Ringkasan pendapatan, order masuk, pesanan perlu dikemas, antrean konfirmasi bukti transfer (HITL), stok perlu perhatian, jadwal kirim hari ini, dan saran isi ulang.
 - **Manajemen Stok Atomik:** Pencarian, filter status (`Habis`, `Menipis`, `Aman`), tombol cepat `+`/`−` yang di-*batch* secara atomik (`adjust_product_stock`), tambah menu baru, edit nama/harga/stok secara atomik (`update_product`), kosongkan stok, dan hapus menu.
-- **Rekap Pesanan & Verifikasi Pembayaran (HITL):** Filter status (`Dikemas`, `Siap Kirim`, `Selesai`), pratinjau foto bukti transfer, tombol **Approve** (memotong stok & mengubah status ke `Lunas` secara atomik via RPC `approve_order_payment`), dukungan pembayaran *Cash* / *Transfer*, dan pembaruan status pengiriman.
+- **Rekap Pesanan & Verifikasi Pembayaran (HITL):** Filter status (`Dikemas`, `Siap Kirim`, `Selesai`), label progres pengiriman yang jelas (`Pesanan baru masuk`, `Sedang dikemas`, `Akan dikirim`, `Sedang dikirim`), pratinjau foto bukti transfer, tombol **Approve** (memotong stok & mengubah status ke `Lunas` secara atomik via RPC `approve_order_payment`), tombol **Tolak Pesanan** (`reject_order` / `reject_order_payment`) dengan pengembalian stok otomatis, dukungan pembayaran *Cash* / *Transfer*, dan pembaruan status pengiriman.
 - **Jadwal Kirim & Saran Restock AI:** Pemantauan jadwal pengiriman harian (termasuk deteksi bentrok jadwal dan tampilan waktu lokal WIB) serta penerapan saran restock AI (`apply_restock_alert`).
 - **Pengaturan & Laporan:** Tautkan nomor WhatsApp toko menggunakan **Pairing Code 8 digit** real-time langsung dari aplikasi, atur gaya bahasa (*persona*) & mode respon AI, kelola rekening bank & QRIS statis, lihat **riwayat penjualan bulanan**, dan ekspor laporan ke **Excel (`.xlsx`)**.
-- **Notifikasi Real-time & Tema Modern:** Pusat notifikasi real-time (`seller_notifications` + `flutter_local_notifications`), antarmuka *liquid glass*, dukungan Mode Terang & Mode Gelap, serta tombol *Assistive AI* yang dapat digeser (*draggable*).
+- **Notifikasi Real-time & Tema Modern:** Pusat notifikasi real-time (`seller_notifications` + `flutter_local_notifications`) dengan sinkronisasi pesanan masuk tanpa duplikasi, antarmuka *liquid glass*, dukungan Mode Terang & Mode Gelap, serta tombol *Assistive AI* yang dapat digeser (*draggable*).
 
 ### Bot WhatsApp AI (Pendamping — [`wa-bot/`](./wa-bot))
 - **Multi-Session Pairing Code:** Mendukung penautan perangkat WhatsApp tanpa scan QR (pairing code 8 digit yang disinkronkan melalui Supabase Realtime).
@@ -126,7 +125,7 @@ Berkas APK resmi dirilis melalui **GitHub Releases** dan **dapat diunduh langsun
 
 1. Buka halaman rilis terbaru:
    👉 **https://github.com/ahmaditsarnafis8-arch/dapur-beku-fix/releases/latest**
-2. Pada bagian **Assets**, unduh berkas `.apk` (misalnya `dapur-beku-v1.0.0.apk`).
+2. Pada bagian **Assets**, unduh berkas `.apk` terbaru (misalnya `dapur-beku-v1.0.3.apk`).
 3. Di ponsel Android Anda, buka berkas `.apk` yang sudah diunduh.
 4. Jika muncul peringatan **"Untuk keamanan, ponsel Anda tidak diizinkan menginstal aplikasi yang tidak dikenal"**, ketuk **Pengaturan (Settings)** → aktifkan **Izinkan dari sumber ini (Allow from this source)** untuk browser/file manager yang dipakai.
 5. Ketuk **Instal (Install)**. *(Jika Google Play Protect menampilkan peringatan pengembang tidak dikenal karena APK lomba ditandatangani dengan debug keystore, pilih **Tetap instal / Install anyway**.)*
@@ -157,6 +156,7 @@ Berkas APK resmi dirilis melalui **GitHub Releases** dan **dapat diunduh langsun
    - `008_notifications.sql`
    - `009_update_product.sql`
    - `010_delete_account.sql`
+   - `011_reject_order.sql`
 
    Pastikan bucket Storage bernama `transfer-proofs` sudah dibuat (publik baca untuk pratinjau bukti transfer).
 4. **Instal dependensi Flutter:**
@@ -202,8 +202,8 @@ Berikut alur uji mandiri (*smoke test*) yang dapat langsung dicoba setelah mengi
    Lihat ringkasan pendapatan, pesanan masuk, status konfirmasi bukti transfer (HITL), stok menipis/habis, jadwal kirim hari ini, dan saran restock.
 3. **Kelola Menu & Stok di Tab *Stok*:**
    Ketuk tombol **+** untuk menambah menu baru (nama, harga, satuan, stok awal, batas minimum). Gunakan tombol cepat `+` / `−` untuk mengubah stok secara atomik, atau ketuk kartu produk untuk mengedit, mengosongkan, atau menghapus menu.
-4. **Konfirmasi Pesanan di Tab *Order*:**
-   Filter pesanan (`Dikemas`, `Siap Kirim`, `Selesai`). Untuk pesanan transfer, ketuk untuk melihat pratinjau bukti bayar lalu tekan **Setujui / Approve** agar stok terpotong otomatis dan status berubah menjadi `Lunas`. Perbarui status pemenuhan hingga `Selesai`.
+4. **Konfirmasi atau Tolak Pesanan di Tab *Order*:**
+   Filter pesanan (`Dikemas`, `Siap Kirim`, `Selesai`). Untuk pesanan transfer, ketuk untuk melihat pratinjau bukti bayar lalu tekan **Setujui / Approve** agar stok terpotong otomatis dan status berubah menjadi `Lunas`, atau **Tolak** untuk membatalkan pesanan dan mengembalikan stok secara otomatis. Perbarui status pemenuhan hingga `Selesai`.
 5. **Atur Pengiriman & Restock di Tab *Jadwal*:**
    Cek daftar jadwal antar harian (dalam waktu lokal WIB) dan terapkan rekomendasi isi ulang (*restock*) AI langsung ke stok produk.
 6. **Konfigurasi Bot WA, Tema, & Ekspor Laporan di Tab *Settings*:**
@@ -224,7 +224,7 @@ Untuk mempermudah proses *smoke test* oleh dewan juri tanpa perlu membuat akun b
 | :--- | :--- | :--- | :--- |
 | Penjual (Demo) | `Dapur Beku Demo` | `akugklaku@gmail.com` | `tsar160408` |
 
-> **untuk Dewan Juri:** Aplikasi juga mendukung pendaftaran mandiri melalui tab **Daftar** di halaman login (setiap akun baru otomatis memiliki ruang data toko terisolasi sendiri).
+> **Untuk Dewan Juri:** Aplikasi juga mendukung pendaftaran mandiri melalui tab **Daftar** di halaman login (setiap akun baru otomatis memiliki ruang data toko terisolasi sendiri).
 
 ---
 
@@ -242,7 +242,7 @@ dapur-beku-fix/
 │   ├── data/                  # Model data, repository Supabase, & layanan notifikasi lokal
 │   ├── presentation/          # AppShell, layar (Beranda, Stok, Order, Jadwal, Settings, Login), & widget
 │   └── state/                 # AppController, NotificationController, & ThemeController
-├── supabase/migrations/       # Skrip migrasi SQL berurutan (002–010)
+├── supabase/migrations/       # Skrip migrasi SQL berurutan (002–011)
 ├── test/                      # Unit test & widget test Flutter
 ├── wa-bot/                    # Layanan Bot WhatsApp AI (Node.js + Baileys + Gemini)
 ├── env.json.example           # Template konfigurasi environment Flutter

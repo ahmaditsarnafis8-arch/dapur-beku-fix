@@ -397,17 +397,8 @@ class _OrderCard extends StatelessWidget {
                               : 'Tandai Selesai',
                         ),
                       );
-                final rejectButton = OutlinedButton.icon(
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: palette.error,
-                    side: BorderSide(
-                      color: palette.error.withValues(alpha: 0.45),
-                    ),
-                  ),
-                  onPressed: () =>
-                      _showRejectDialog(context, displayApproval),
-                  icon: const Icon(Icons.close_rounded, size: 18),
-                  label: const Text('Tolak'),
+                final rejectButton = RejectOrderButton(
+                  onPressed: () => _showRejectDialog(context, displayApproval),
                 );
 
                 if (hasProof) {
@@ -540,12 +531,12 @@ class _OrderCard extends StatelessWidget {
     if (pending != null && pending.isExactMatchFor(order.totalAmount)) {
       return FilledButton.icon(
         onPressed: () async {
-          final err = await controller.approveOrder(order);
+          final err = await controller.approveHitlOnly(pending);
           if (!context.mounted) return;
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
               content: Text(
-                err ?? 'Pesanan ${order.orderCode} disetujui & siap kirim.',
+                err ?? 'Pembayaran ${order.orderCode} disetujui. Pesanan bisa dikemas.',
               ),
             ),
           );

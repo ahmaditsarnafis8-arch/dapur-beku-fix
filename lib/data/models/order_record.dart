@@ -145,6 +145,15 @@ class OrderRecord {
     return '$datePart|$rawTime';
   }
 
+  bool get isNewDelivery => normalizedStatus == 'Dikemas' &&
+      !isConfirmed && (!isCash || fulfillmentStatus.toLowerCase() != 'dikemas');
+
+  String get deliveryProgress {
+    if (fulfillmentStatus.toLowerCase() == 'dikirim') return 'Sedang dikirim';
+    if (normalizedStatus == 'Siap Kirim') return 'Akan dikirim';
+    return isNewDelivery ? 'Pesanan baru masuk' : 'Sedang dikemas';
+  }
+
   /// Normalisasi status UI: Diproses / Dikemas -> 'Dikemas'
   String get normalizedStatus {
     final s = fulfillmentStatus.toLowerCase();

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/theme/app_palette.dart';
 import '../../core/theme/app_text.dart';
+import '../../core/utils/formatters.dart';
 import '../../data/models/order_record.dart';
 import 'app_chrome.dart';
 import 'liquid_glass.dart';
@@ -274,9 +275,9 @@ class _DeliveryCountdownBadgeState extends State<DeliveryCountdownBadge>
                 ));
 
     final remainingText = _formatRemaining(diff);
-    final displayText = widget.compact
-        ? '${widget.timeLabel} • $remainingText'
-        : 'Antar ${widget.timeLabel} • $remainingText';
+    final target = widget.targetTime.toLocal();
+    final date = isSameDay(target, _now) ? '' : '${formatShortDate(target)} • ';
+    final displayText = '${widget.compact ? '' : 'Antar '}$date${widget.timeLabel} • $remainingText';
 
     Widget dot = Container(
       width: 6,
@@ -317,13 +318,10 @@ class _DeliveryCountdownBadgeState extends State<DeliveryCountdownBadge>
           children: [
             dot,
             const SizedBox(width: 6),
-            Text(
-              displayText,
-              style: AppText.monoMd(
-                context,
-                color: fg,
-                size: 11,
-                weight: FontWeight.w600,
+            Flexible(
+              child: Text(
+                displayText,
+                style: AppText.monoMd(context, color: fg, size: 11, weight: FontWeight.w600),
               ),
             ),
           ],
@@ -359,6 +357,26 @@ class DisabledTapButton extends StatelessWidget {
       onPressed: onTap,
       icon: Icon(icon, size: 18),
       label: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
+    );
+  }
+}
+
+
+class RejectOrderButton extends StatelessWidget {
+  const RejectOrderButton({super.key, required this.onPressed});
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final error = context.palette.error;
+    return OutlinedButton.icon(
+      style: OutlinedButton.styleFrom(
+        foregroundColor: error,
+        side: BorderSide(color: error.withValues(alpha: 0.45)),
+      ),
+      onPressed: onPressed,
+      icon: const Icon(Icons.close_rounded, size: 18),
+      label: const Text('Tolak'),
     );
   }
 }

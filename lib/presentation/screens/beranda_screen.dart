@@ -76,6 +76,7 @@ class BerandaScreen extends StatelessWidget {
                         for (var i = 0; i < approvals.take(3).length; i++) ...[
                           if (i > 0) const SizedBox(height: AppSpacing.md),
                           _HitlCard(
+                            openOrders: () => onNavigateTab(3),
                             approval: approvals[i],
                             controller: controller,
                           ),
@@ -545,7 +546,8 @@ class _StockAttentionRow extends StatelessWidget {
 }
 
 class _HitlCard extends StatelessWidget {
-  const _HitlCard({required this.approval, required this.controller});
+  const _HitlCard({required this.approval, required this.controller, required this.openOrders});
+  final VoidCallback openOrders;
 
   final HitlApproval approval;
   final AppController controller;
@@ -631,22 +633,9 @@ class _HitlCard extends StatelessWidget {
               Expanded(
                 child: canApprove
                     ? FilledButton.icon(
-                        onPressed: () async {
-                          final err = await controller.approveHitlOnly(
-                            approval,
-                          );
-                          if (!context.mounted) return;
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(
-                              content: Text(
-                                err ??
-                                    'Pembayaran ${approval.orderCode} disetujui (LUNAS).',
-                              ),
-                            ),
-                          );
-                        },
-                        icon: const Icon(Icons.check_circle_outline, size: 18),
-                        label: const Text('Terima'),
+                        onPressed: openOrders,
+                        icon: const Icon(Icons.receipt_long_outlined, size: 18),
+                        label: const Text('Cek Pesanan'),
                       )
                     : DisabledTapButton(
                         label: disabledLabel,
@@ -664,9 +653,8 @@ class _HitlCard extends StatelessWidget {
                       ),
               ),
               const SizedBox(width: AppSpacing.sm),
-              OutlinedButton(
+              RejectOrderButton(
                 onPressed: () => _showRejectDialog(context, orderTotal),
-                child: const Text('Tolak'),
               ),
             ],
           ),

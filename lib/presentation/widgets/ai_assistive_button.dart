@@ -64,6 +64,7 @@ class _AiAssistiveButtonState extends State<AiAssistiveButton>
     with TickerProviderStateMixin {
   AnimationController? _pulseController;
   bool _isPressed = false;
+  int _alertCount = 0;
 
   @override
   void initState() {
@@ -95,7 +96,8 @@ class _AiAssistiveButtonState extends State<AiAssistiveButton>
 
   void _syncPulseController() {
     final disableAnimations = MediaQuery.disableAnimationsOf(context);
-    final shouldPulse = widget.controller.aiInsightCount > 0 && !disableAnimations;
+    _alertCount = widget.controller.aiAlertCount;
+    final shouldPulse = _alertCount > 0 && !disableAnimations;
     if (shouldPulse) {
       if (_pulseController == null) {
         _pulseController = AnimationController(
@@ -128,7 +130,7 @@ class _AiAssistiveButtonState extends State<AiAssistiveButton>
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
-    final alertCount = widget.controller.aiAlertCount;
+    final alertCount = _alertCount;
 
     final disableAnimations = MediaQuery.disableAnimationsOf(context);
     return Semantics(
@@ -299,8 +301,8 @@ class _AiAssistiveButtonState extends State<AiAssistiveButton>
             _AiSection(
               key: 'stock',
               icon: Icons.inventory_2_outlined,
-              color: palette.warning,
-              badgeBg: palette.warningContainer,
+              color: palette.onSurfaceVariant,
+              badgeBg: palette.surfaceContainer,
               title: 'Stok',
               count: attention.length,
               items: [
@@ -333,8 +335,8 @@ class _AiAssistiveButtonState extends State<AiAssistiveButton>
             _AiSection(
               key: 'over_order',
               icon: Icons.bolt_rounded,
-              color: palette.warning,
-              badgeBg: palette.warningContainer,
+              color: palette.onSurfaceVariant,
+              badgeBg: palette.surfaceContainer,
               title: 'Kelebihan Pesanan',
               count: widget.controller.toPackCount,
               items: [
@@ -360,8 +362,8 @@ class _AiAssistiveButtonState extends State<AiAssistiveButton>
             _AiSection(
               key: 'conflicts',
               icon: Icons.event_busy_outlined,
-              color: palette.error,
-              badgeBg: palette.errorContainer,
+              color: palette.onSurfaceVariant,
+              badgeBg: palette.surfaceContainer,
               title: 'Jadwal',
               count: conflicts.length,
               items: [
@@ -394,8 +396,8 @@ class _AiAssistiveButtonState extends State<AiAssistiveButton>
             _AiSection(
               key: 'overstock',
               icon: Icons.trending_up_rounded,
-              color: palette.success,
-              badgeBg: palette.successContainer,
+              color: palette.onSurfaceVariant,
+              badgeBg: palette.surfaceContainer,
               title: 'Berlebih',
               count: overstock.length,
               items: [
@@ -414,7 +416,7 @@ class _AiAssistiveButtonState extends State<AiAssistiveButton>
           );
         }
 
-        final totalCount = widget.controller.aiAlertCount;
+        final totalCount = _alertCount;
 
         return Dialog(
           backgroundColor: Colors.transparent,
@@ -441,7 +443,8 @@ class _AiAssistiveButtonState extends State<AiAssistiveButton>
               ),
               child: LiquidGlass(
                 borderRadius: BorderRadius.circular(30),
-                blur: 24,
+                blur: 0,
+                fillOpacity: 0.94,
                 frost: 0.74,
                 sheenAlpha: 0.24,
                 padding: const EdgeInsets.all(AppSpacing.lg),

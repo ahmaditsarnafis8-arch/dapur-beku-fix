@@ -1,7 +1,7 @@
 name: dapur_beku
 description: Aplikasi penjual Dapur Beku (Flutter + Supabase Realtime + Bot WA AI).
 publish_to: 'none'
-version: 1.0.0+1
+version: 1.0.3+4
 
 environment:
   sdk: '>=3.4.0 <4.0.0'

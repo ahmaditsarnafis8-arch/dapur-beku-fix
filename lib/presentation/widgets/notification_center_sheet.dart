@@ -30,6 +30,7 @@ Future<void> showNotificationCenterSheet(
   required NotificationController controller,
   required ValueChanged<int> onNavigateTab,
 }) {
+  if (!controller.isLoading) controller.refresh();
   final messenger = ScaffoldMessenger.maybeOf(context);
   return showModalBottomSheet<void>(
     context: context,

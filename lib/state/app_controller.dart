@@ -135,8 +135,7 @@ class AppController extends ChangeNotifier {
   bool get isOverOrder =>
       settings.overOrderAlertEnabled && toPackCount > maxOverOrderLimit;
 
-  /// Semua pesanan aktif yang harus masuk ke Jadwal Kirim:
-  /// pesanan sudah terkonfirmasi atau pesanan wajib diantar yang belum selesai.
+  /// Jadwal Kirim hanya untuk pesanan antar yang belum selesai.
   List<OrderRecord> get scheduledDeliveries {
     if (!identical(_cachedOrdersForScheduled, orders)) {
       _cachedOrdersForScheduled = orders;
@@ -144,7 +143,7 @@ class AppController extends ChangeNotifier {
           .where(
             (o) =>
                 o.normalizedStatus != 'Selesai' &&
-                (o.isConfirmed || o.isDeliveryOrder),
+                o.isDeliveryOrder,
           )
           .toList();
       list.sort((a, b) {

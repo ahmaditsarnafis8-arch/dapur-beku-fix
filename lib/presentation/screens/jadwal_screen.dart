@@ -295,10 +295,7 @@ class _JadwalScreenState extends State<JadwalScreen> {
                                   i < scheduledOrders.length;
                                   i++
                                 ) ...[
-                                  _DeliveryCard(
-                                    order: scheduledOrders[i],
-                                    controller: widget.controller,
-                                  ),
+                                  _DeliveryCard(order: scheduledOrders[i]),
                                   const SizedBox(height: AppSpacing.md),
                                 ],
                             ],
@@ -552,10 +549,9 @@ class _SegmentButtonState extends State<_SegmentButton> {
 }
 
 class _DeliveryCard extends StatelessWidget {
-  const _DeliveryCard({required this.order, required this.controller});
+  const _DeliveryCard({required this.order});
 
   final OrderRecord order;
-  final AppController controller;
 
   @override
   Widget build(BuildContext context) {
@@ -597,7 +593,7 @@ class _DeliveryCard extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
                   StatusPill(
-                    label: order.normalizedStatus,
+                    label: order.isNewDelivery ? 'Baru' : order.normalizedStatus,
                     icon: isReady ? Icons.check_circle_outline : Icons.schedule,
                     tone: isReady ? BadgeTone.success : BadgeTone.warning,
                   ),
@@ -676,48 +672,16 @@ class _DeliveryCard extends StatelessWidget {
           const SizedBox(height: AppSpacing.sm),
           SizedBox(
             width: double.infinity,
-            child: isReady
-                ? FilledButton(
-                    onPressed: () async {
-                      final err = await controller.advanceOrderStatus(
-                        order.id,
-                        'Selesai',
-                      );
-                      if (!context.mounted) return;
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          content: Text(
-                            err ??
-                                'Pesanan ${order.orderCode} ditandai terkirim.',
-                          ),
-                        ),
-                      );
-                    },
-                    child: Text(
-                      order.isCash
-                          ? 'Tandai Selesai (uang diterima)'
-                          : 'Tandai Terkirim',
-                    ),
-                  )
-                : FilledButton.tonal(
-                    style: FilledButton.styleFrom(
-                      backgroundColor: palette.secondaryContainer,
-                      foregroundColor: palette.onSecondaryContainer,
-                    ),
-                    onPressed: () async {
-                      final err = await controller.approveOrder(order);
-                      if (!context.mounted) return;
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          content: Text(
-                            err ??
-                                'Pesanan ${order.orderCode} ditandai siap kirim.',
-                          ),
-                        ),
-                      );
-                    },
-                    child: const Text('Tandai Siap Kirim'),
-                  ),
+            child: FilledButton(
+              onPressed: null,
+              style: FilledButton.styleFrom(
+                disabledBackgroundColor: isReady
+                    ? palette.primary : palette.secondaryContainer,
+                disabledForegroundColor: isReady
+                    ? palette.onPrimary : palette.onSecondaryContainer,
+              ),
+              child: Text(order.deliveryProgress),
+            ),
           ),
         ],
       ),

@@ -6,6 +6,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/utils/error_message.dart';
 import '../data/models/app_notification.dart';
+import '../data/models/order_record.dart';
 import '../data/repositories/notification_repository.dart';
 import '../data/services/local_notification_service.dart';
 
@@ -72,6 +73,11 @@ class NotificationController extends ChangeNotifier
   Future<void> _loadLastNotifiedAt() async {
     try {
       final prefs = await SharedPreferences.getInstance();
+      _readOrders.addAll(prefs.getStringList(_readKey) ?? const []);
+      if (!_disposed && _orders != null) {
+        _mergeOrders(notifications);
+        notifyListeners();
+      }
       final raw = prefs.getString(_lastNotifiedKey);
       if (raw != null) {
         _lastNotifiedAt = DateTime.tryParse(raw)?.toUtc();
@@ -100,6 +106,52 @@ class NotificationController extends ChangeNotifier
     }
   }
 
+  List<OrderRecord>? _orders;
+  final _readOrders = <String>{};
+  String get _readKey => 'read_order_alerts_$userId';
+
+  void syncOrders(List<OrderRecord> orders) {
+    if (_disposed || identical(_orders, orders)) return;
+    _orders = orders;
+    _mergeOrders(notifications.where((n) => !n.id.startsWith('local:')));
+    notifyListeners();
+  }
+
+  void _mergeOrders(Iterable<AppNotification> server) {
+    final items = server.toList();
+    final known = <String>{};
+    for (var i = 0; i < items.length; i++) {
+      final n = items[i];
+      if (n.type != NotificationType.orderNew || n.orderId == null) continue;
+      known.add(n.orderId!);
+      if (_readOrders.contains(n.orderId)) items[i] = n.copyWith(isRead: true);
+    }
+    for (final order in _orders ?? const <OrderRecord>[]) {
+      if (order.id.isEmpty || order.isCancelled || order.normalizedStatus == 'Selesai' || !known.add(order.id)) continue;
+      items.add(AppNotification(
+        id: 'local:${order.id}', sellerId: userId, type: NotificationType.orderNew,
+        orderId: order.id, orderCode: order.orderCode, customerName: order.customerName,
+        totalAmount: order.totalAmount, paymentMethod: order.paymentMethod,
+        reason: '', isRead: _readOrders.contains(order.id) || order.isPaid || order.normalizedStatus == 'Siap Kirim',
+        createdAt: order.createdAt,
+      ));
+    }
+    items.sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    notifications = items.take(maxFetchLimit).toList(growable: false);
+  }
+
+  Future<void> _rememberRead(Iterable<AppNotification> entries) async {
+    for (final n in entries) {
+      if (n.type == NotificationType.orderNew && n.orderId != null) _readOrders.add(n.orderId!);
+    }
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setStringList(_readKey, _readOrders.toList().reversed.take(200).toList().reversed.toList());
+    } catch (_) {
+      // Status baca tetap tersedia selama sesi ini.
+    }
+  }
+
   Future<void> refresh() async {
     if (_disposed) return;
     isLoading = true;
@@ -107,7 +159,7 @@ class NotificationController extends ChangeNotifier
     try {
       final fetched = await repo.fetchNotifications(limit: maxFetchLimit);
       if (_disposed) return;
-      notifications = fetched;
+      _mergeOrders(fetched);
       errorMessage = null;
       if (fetched.isNotEmpty) {
         await _saveLastNotifiedAt(fetched.first.createdAt);
@@ -128,10 +180,7 @@ class NotificationController extends ChangeNotifier
 
     final alreadyExists = notifications.any((n) => n.id == notif.id);
     if (!alreadyExists) {
-      notifications = [
-        notif,
-        ...notifications,
-      ].take(maxFetchLimit).toList(growable: false);
+      _mergeOrders([notif, ...notifications.where((n) => !n.id.startsWith('local:'))]);
       notifyListeners();
     }
 
@@ -160,7 +209,10 @@ class NotificationController extends ChangeNotifier
     notifyListeners();
 
     try {
-      await repo.markNotificationsRead(ids: [notif.id]);
+      if (!notif.id.startsWith('local:')) {
+        await repo.markNotificationsRead(ids: [notif.id]);
+      }
+      await _rememberRead([notif]);
     } catch (e) {
       if (_disposed) return;
       notifications = previous;
@@ -178,7 +230,10 @@ class NotificationController extends ChangeNotifier
     notifyListeners();
 
     try {
-      await repo.markNotificationsRead();
+      if (previous.any((n) => !n.isRead && !n.id.startsWith('local:'))) {
+        await repo.markNotificationsRead();
+      }
+      await _rememberRead(previous);
     } catch (e) {
       if (_disposed) return;
       notifications = previous;

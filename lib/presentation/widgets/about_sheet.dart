@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:package_info_plus/package_info_plus.dart';
 
 import '../../core/config/app_info.dart';
 import '../../core/theme/app_palette.dart';
@@ -130,8 +129,6 @@ class _AboutDapurBekuSheetState extends State<_AboutDapurBekuSheet>
   static const _cardStaggerMs = 60;
   static const _cardDurationMs = 320;
 
-  late final Future<PackageInfo> _packageInfoFuture =
-      PackageInfo.fromPlatform();
   late final AnimationController _introController = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: _introDurationMs),
@@ -269,17 +266,7 @@ class _AboutDapurBekuSheetState extends State<_AboutDapurBekuSheet>
                   bottomPad,
                 ),
                 children: [
-                  FutureBuilder<PackageInfo>(
-                    future: _packageInfoFuture,
-                    builder: (context, snapshot) {
-                      final info = snapshot.data;
-                      final versionText = info != null
-                          ? 'Versi ${info.version}'
-                          : (snapshot.hasError
-                              ? AppInfo.versionUnavailable
-                              : AppInfo.versionLoading);
-
-                      return Column(
+                  Column(
                         mainAxisSize: MainAxisSize.min,
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
@@ -292,7 +279,7 @@ class _AboutDapurBekuSheetState extends State<_AboutDapurBekuSheet>
                             progress: _heroProgress,
                             offsetY: 12,
                             disableAnimations: disableAnimations,
-                            child: _AboutHeroCard(versionText: versionText),
+                            child: const _AboutHeroCard(),
                           ),
                           const SizedBox(height: AppSpacing.lg),
                           for (var i = 0;
@@ -317,8 +304,6 @@ class _AboutDapurBekuSheetState extends State<_AboutDapurBekuSheet>
                             disableAnimations: disableAnimations,
                           ),
                         ],
-                      );
-                    },
                   ),
                 ],
               );
@@ -394,9 +379,7 @@ class _AboutDapurBekuSheetState extends State<_AboutDapurBekuSheet>
 }
 
 class _AboutHeroCard extends StatelessWidget {
-  const _AboutHeroCard({required this.versionText});
-
-  final String versionText;
+  const _AboutHeroCard();
 
   @override
   Widget build(BuildContext context) {
@@ -468,7 +451,7 @@ class _AboutHeroCard extends StatelessWidget {
               borderRadius: BorderRadius.circular(999),
             ),
             child: Text(
-              versionText,
+              'Stok • Pesanan • Pengiriman',
               style: AppText.monoMd(context, color: palette.headerOn),
               textAlign: TextAlign.center,
             ),
